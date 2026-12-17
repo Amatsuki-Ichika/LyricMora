@@ -1,0 +1,64 @@
+name: 问题反馈
+description: 报告可复现的缺陷或异常行为
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的信息。**不要上传无权分享的音频/歌词或包含隐私的截图。**
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望发生什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 载入 ...
+        2. 点击 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 时间轴 / 编辑交互
+        - 格式导入导出
+        - 罗马音 / 节拍 / 频谱 / 播放
+        - 浏览器快速修正
+        - 本地高精度修正
+        - 界面样式 / 响应式
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与系统
+      placeholder: Chrome 1xx / Windows 11
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU / CUDA（高精度修正相关）
+      placeholder: 例如 RTX 3060 CUDA 12.6；无 GPU 可填 CPU
+  - type: textarea
+    id: logs
+    attributes:
+      label: 控制台或服务端日志
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索现有 Issue，未找到重复问题
+          required: true
+        - label: 我没有在公开内容中包含敏感音频、歌词或私人路径信息
+          required: true
