@@ -1,0 +1,15 @@
+{
+  "name": "lyricflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-build visual per-word lyric timing editor with optional local high-accuracy alignment.",
+  "license": "MIT",
+  "scripts": {
+    "start": "python -m http.server 8791 --bind 127.0.0.1",
+    "check:js": "node --check js/formats.js && node --check js/romaji.js && node --check js/beat.js && node --check js/align.js && node --check js/audio.js && node --check js/timeline.js && node --check js/ui.js && node --check js/app.js",
+    "test:ui": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
