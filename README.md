@@ -68,7 +68,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-若本机已有 Chromium，可通过环境变量 `CHROMIUM_PATH` 指定可执行文件路径。测试会启动静态服务器（或复用已运行的 8791 服务器），覆盖示例载入、工具提示、导出菜单键盘导航、选中/锁定撤销、帮助弹窗焦点循环、浏览器快速修正预览与窄屏布局。
+若本机已有 Chromium，可通过环境变量 `CHROMIUM_PATH` 指定可执行文件路径。测试会启动静态服务器（或复用已运行的 8791 服务器），共 14 项：示例载入、跳过链接与页面缩放、SVG 图标可访问名、工具提示与导出菜单键盘导航、选中/锁定撤销、帮助弹窗焦点循环、浏览器快速修正预览、320/390 窄屏无溢出、减弱动效、原生键盘激活、44px 触控目标，以及 axe-core 无障碍审计（empty/demo/inspector/help/correction/mobile）。
 
 ## 常用快捷键
 
@@ -115,11 +115,16 @@ npm run test:ui
 │   └── requirements.txt     # Python 依赖
 ├── docs/
 │   ├── ARCHITECTURE.md      # 前端架构与数据模型
-│   └── HQ_ALIGN.md          # 高精度对齐原理、接口与测试
-├── tests/smoke.spec.js      # Playwright 浏览器验收测试
+│   ├── HQ_ALIGN.md          # 高精度对齐原理、接口与测试
+│   └── UI_SKILLS.md         # 设计 skill 审阅记录与落地/取舍
+├── DESIGN.md                # 设计系统契约（改界面前先读）
+├── NOTICE.md                # 第三方图标许可（Lucide）
+├── tests/
+│   ├── smoke.spec.js        # Playwright 浏览器验收测试
+│   └── accessibility.spec.js# axe-core 可访问性审计
 ├── playwright.config.js
 ├── package.json             # 仅测试工具链；前端运行时无 npm 依赖
-├── .github/workflows/ci.yml # 语法检查 + Playwright 冒烟测试
+├── .github/workflows/ci.yml # 语法检查 + Playwright/axe 验收
 ├── AGENTS.md                # 面向 AI 编码代理的仓库指南
 ├── CLAUDE.md                # Claude Code 入口（引用 AGENTS.md）
 ├── CONTRIBUTING.md

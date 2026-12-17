@@ -6,6 +6,8 @@
 
 LyricFlow 是一个零构建、可直接 `file://` 打开的纯前端逐字歌词编辑器；可选的 `tools/hq-align` 本地 Python 服务提供人声分离 + 多语种声学模型逐字对齐。
 
+**改动任何界面前先读 [`DESIGN.md`](DESIGN.md)**；设计决策来自对 UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的逐份审阅，记录见 [`docs/UI_SKILLS.md`](docs/UI_SKILLS.md)。
+
 ## 不可破坏的约束
 
 1. **零构建、离线可用**：前端由 `index.html` 直接加载 `css/style.css` 和 `js/*.js`，不使用打包器、ES Module 或远程 CDN。不要引入需要 `npm run build` 才能运行的前端框架；界面库/技能里的设计原则可以在原生 JS + CSS 中落地。
@@ -29,8 +31,11 @@ LyricFlow 是一个零构建、可直接 `file://` 打开的纯前端逐字歌�
 | `js/align.js` | 浏览器端快速起音修正 |
 | `js/audio.js` | Web Audio 播放、频谱、节拍器、导出 WAV |
 | `js/timeline.js` | Canvas 频谱/网格/波形、DOM 字块渲染、拖拽/缩放/滚动 |
-| `js/ui.js` | 零依赖界面基础件：自定义视口内 tooltip、`title` 迁移、滑块填充 |
-| `js/app.js` | 应用状态、撤销栈、会话持久化、修正流程与预览、快捷键 |
+| `js/ui.js` | 零依赖界面基础件：自定义视口内 tooltip（origin 感知、相邻即显）、`title` 迁移、滑块填充、skip link |
+| `js/app.js` | 应用状态、撤销栈、会话持久化、修正流程与预览、快捷键、浮层/弹窗焦点管理 |
+| `DESIGN.md` | 设计系统契约：令牌、字体、布局、动效、可访问性与文案规则 |
+| `docs/UI_SKILLS.md` | 设计 skill 原始来源、检索结果、落地项与有意不采用项 |
+| `NOTICE.md` | Lucide 图标 ISC/MIT 许可声明 |
 | `tools/hq-align/engine.py` | 本地高精度对齐核心 |
 | `tools/hq-align/server.py` | FastAPI 桥接：`/api/ping`、`/api/align`、静态文件挂载 |
 | `tests/smoke.spec.js` | Playwright 冒烟/界面验收测试（不参与运行时） |
@@ -52,7 +57,7 @@ cd tools/hq-align
 # 纯静态服务（端口 8791）
 python -m http.server 8791 --bind 127.0.0.1
 
-# Playwright 浏览器验收（首次需 npm install 与 npx playwright install chromium）
+# Playwright + axe 验收（首次需 npm install 与 npx playwright install chromium）
 npm run test:ui
 # 如本机已装 Chromium，可用 CHROMIUM_PATH 指定可执行文件
 ```
@@ -70,17 +75,18 @@ npm run test:ui
 4. **同步文档**：行为、接口、命令变化时更新 `README.md`、相关 `docs/*.md` 与 `CHANGELOG.md` 的 `[Unreleased]`。
 5. **提交**：只在用户明确要求时提交；提交信息使用 Conventional Commits（`feat:`、`fix:`、`docs:`、`style:`、`refactor:`、`test:`、`chore:`）。
 
-## 前端设计规范
+## 前端设计规范（摘要，完整规则见 `DESIGN.md`）
 
-界面追求“专业音频工作站 / 母带工作台”的精确感，避免通用后台模板味：
+LyricFlow 是 **Operate（任务型工具）** 界面，方向为 “Signal Desk”：扁平、精确、数据优先，拒绝 AI 工具模板式的展示字体 + 紫蓝霓虹 + 玻璃光晕。
 
-- **令牌先行**：颜色、字号、圆角、阴影、动效曲线统一从 `css/style.css` 的 `:root` 变量取值，不写孤立魔法数字。
-- **配色**：深色碳黑底 + 冷色主强调 + 琥珀色播放头/提示；正文对比度至少 4.5:1，弱化文本不低于 3:1 且仅用于非关键信息。
-- **排版**：界面使用系统无衬线字体栈（中文优先 `Microsoft YaHei UI` / `PingFang SC`），时间与数值使用等宽字体并开启 `tabular-nums`；不加载远程字体。
-- **动效**：使用令牌化的缓出曲线（如 `--ease-out` / `--ease-spring`），时长 120–320ms；菜单/弹窗/Toast 有进入与退出状态；所有动画在 `prefers-reduced-motion: reduce` 下降级。
-- **可访问性**：所有可交互控件有 `:focus-visible` 焦点环、可读的 `aria-label` / `aria-expanded` 状态；图标按钮不单独依赖颜色传达状态；弹窗支持 `Esc` 关闭与焦点管理。
-- **浮层与提示**：导出菜单、自定义提示、Toast 不能被视口边缘裁切；窄屏下提供可用的响应式降级。
-- **性能**：时间轴高频更新只改 `transform` / Canvas；避免在滚动/播放帧中触发布局抖动或大量 DOM 重建。
+- **令牌先行**：颜色、字体、圆角、阴影、动效曲线统一取自 `css/style.css` 的 `:root`。
+- **配色**：深石油青中性面（`--bg` `#0a1215` / `--bg-elev` `#0e181c` / `--panel` `#121f24`）+ 纸白正文 `#edf2ef` + 信号青 `--accent` `#2ec4b6` + 琥珀 `--amber` `#f2a65a`；禁止紫色/薰衣草强调色、渐变文字、装饰性径向渐变/玻璃模糊/零偏移彩色光晕。阴影只用于浮层且必须带 y 偏移软模糊。
+- **排版**：一套系统无衬线字体承担全部界面角色（不使用展示字体做标题/按钮）；等宽字体仅用于时间码、标尺和测量数值并开启 `tabular-nums`；不加载远程字体。
+- **图标**：只用内联 SVG（Lucide 2px 线性图标，见 `NOTICE.md`）；禁止 Unicode/emoji 充当图标；装饰图标加 `aria-hidden="true"`。
+- **动效**：使用 `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` / `--ease-in-out` / `--ease-drawer`；按钮按下 `scale(0.97)` 120ms；tooltip 125ms（首次 380ms 延迟，相邻 tooltip 450ms 内即时无动画）；菜单 180/120ms + `transform-origin`；弹窗 240/160ms 居中；Toast 260ms `ease`；禁止 `ease-in`、禁止回弹/过冲曲线、禁止 `scale(0)` 入场、禁止对高频键盘动作加动画、禁止用 keyframes 做快速可打断控件；只动画 `transform`/`opacity`（进度条用 `scaleX`）；hover 位移动画必须包在 `(hover: hover) and (pointer: fine)` 内；`prefers-reduced-motion` 保留透明度/颜色反馈并移除位移。
+- **可访问性**：`Tab` 首焦点为跳过链接；全局 `:focus-visible` 2px 信号青描边且不参与过渡；按钮在聚焦时 Enter/Space 走原生激活；弹窗 `role="dialog"` + `aria-modal` + 标题关联 + Tab 循环 + 关闭后焦点恢复；切换按钮 `aria-pressed`；进度条 `role="slider"`；图标按钮有可读 `aria-label`；保留页面缩放（禁止 `maximum-scale=1`）；`pointer: coarse` 下可点击目标 ≥ 44px。
+- **浮层与提示**：菜单、自定义提示、Toast 不能被视口边缘裁切；导出菜单打开不泄漏为全局快捷键；修正流程必须先预览再应用，键盘可完成。
+- **性能**：时间轴高频更新只改 `transform` / Canvas；不在播放/拖拽帧中写 `width`/`left` 等布局属性（进度/进度条用 transform）；窄屏 320/390 页面无横向溢出。
 
 ## 高精度对齐修改守则
 
@@ -108,6 +114,7 @@ npm run test:ui
 - [ ] 需求已实现，未破坏零构建与离线约束
 - [ ] `node --check` / `py_compile` 通过
 - [ ] 浏览器实测通过（布局、交互、控制台无报错；必要时附截图）
+- [ ] `npm run test:ui`（Playwright + axe-core）通过；UI 改动遵循 `DESIGN.md`
 - [ ] 回归测试通过（对齐引擎改动需附指标；锚点与确定性不变）
 - [ ] 文档与 `CHANGELOG.md` 已同步
 - [ ] 没有意外提交模型、缓存、音频或临时文件

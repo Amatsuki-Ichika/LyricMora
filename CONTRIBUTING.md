@@ -69,7 +69,7 @@ npm run test:ui
 - [ ] `npm run check:js`（或逐文件 `node --check js/*.js`）无语法错误
 - [ ] `python -m py_compile tools/hq-align/*.py` 通过（如改动后端）
 - [ ] 在桌面与窄屏宽度下实际操作页面，控制台无报错
-- [ ] 如改动界面交互：`npm run test:ui` 通过，并同步更新 `tests/smoke.spec.js`
+- [ ] 如改动界面交互：先对照 `DESIGN.md`，`npm run test:ui`（Playwright + axe-core）通过，并同步更新 `tests/` 下对应测试
 - [ ] 如改动对齐引擎：重新跑回归并对齐基线，检查锚点保持与重复运行一致性
 - [ ] 不提交模型权重、`.cache/`、音频、测试截图产物或 `.env`
 - [ ] 隐私约束未被破坏：音频与歌词仍只在本机处理
