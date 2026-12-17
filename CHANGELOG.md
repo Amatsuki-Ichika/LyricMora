@@ -4,20 +4,26 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 修复宽屏（≥1520px）下罗马音按钮因固定 28px 宽度导致文字溢出并压到相邻歌词按钮的问题；工具栏标签/提示语断点调整为 1520px / 1760px。
+- 修复播放时横向滑动卡顿：Canvas 调色板按主题缓存（不再每帧 `getComputedStyle`）、波形改为单路径填充、HUD 与播放器进度改为 `store.subscribe` 直写 DOM 避免逐帧 React 重渲染、滚动期间禁用字块/行标签 hover 过渡。
+- 重做配色为“整个页面黑白为主色、其他颜色只作强调”：移除石油青底与绿色/青色信号色，改用中性黑白灰底 + 纸白主强调 + 琥珀/珊瑚红/钢蓝状态强调。
+
 ### Added
 
 - **四步工具栈全量落地**：React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + shadcn/ui 风格组件（基于 Radix UI）+ lucide-react；新增 `src/` 架构（`store.ts`、`app/controller.ts`、`components/`、`components/ui/`、`components/magicui/`、`components/dialogs/`、`stories/`）与 `vite-plugin-singlefile` 单文件构建，`npm run build` 产出的 `dist/index.html` 仍可直接以 `file://` 打开。
 - **视觉/动效库**：Motion（检查器、三行 HUD 行切换、导出菜单 origin 动画）、Magic UI 改编组件（NumberTicker / BlurFade / BorderBeam，均适配 reduced-motion）、Floating UI（导出菜单 `offset/flip/shift/size` 防溢出 + 键盘菜单导航）、Sonner（Token 化 Toast，弹窗打开时移到右上角）、dnd-kit（检查器“字序”列表，鼠标/键盘重排并重排时间槽）、Recharts（修正预览「位移分布」柱状图 + 300ms 参考线）。
 - **三行歌词预览 HUD**：`src/components/LyricsHud.tsx` 固定显示上一行 / 当前行 / 下一行，位于工具栏与时间轴之间的普通流式区域（桌面 126px、移动 114px），不再浮动覆盖任何控件；保留逐字点亮与日文 ruby；隐藏时时间轴直接顶到工具栏下方。
-- **Penpot 原型与设计令牌**：`design/penpot/` 使用官方 `@penpot/library` 生成可导入的 `lyricflow-prototype.penpot`（3 页 / 13 画板：灰度先行 Mono、Signal Desk 彩色定稿、Tokens）与 DTCG `lyricflow.tokens.json`；`npm run design:penpot` 可重新生成。
+- **Penpot 原型与设计令牌**：`design/penpot/` 使用官方 `@penpot/library` 生成可导入的 `lyricflow-prototype.penpot`（3 页 / 13 画板：纯灰度 Mono、Signal Desk 黑白主色定稿、Tokens）与 DTCG `lyricflow.tokens.json`；`npm run design:penpot` 可重新生成。
 - **Storybook 11**：`.storybook/` + `src/stories/`（Foundations 灰度→彩色对照、LyricsHud 四种状态、EmptyState、Controls/ExportMenu、SortableWordOrder、CorrectionShiftChart、PreviewDialog）；工具栏可切换 `Mono · 灰度先行` 与 `Color · Signal Desk`。
-- **灰度先行 → 彩色定稿流程**：`src/styles/tokens.css` 新增 `[data-theme="mono"]` 令牌；时间轴 CSS 与 Canvas 颜色全部改读语义令牌；设计截图 `design/screens/desktop-mono.png` / `desktop-color.png`。
-- **验收扩充**：Playwright/axe 测试共 19 项，新增三行 HUD 几何断言（桌面/检查器/移动端不遮挡）、dnd-kit 字序键盘重排、导出菜单视口防溢出与真实文件下载、Radix Slider、Toast 状态、`tests/build.spec.js`（`file://` 单文件自包含与无外部请求）；axe 审计覆盖 sortable / preview / 图表 / mobile-demo，零违规。
+- **纯灰度校验 → 黑白主色定稿流程**：`src/styles/tokens.css` 新增 `[data-theme="mono"]` 令牌；时间轴 CSS 与 Canvas 颜色全部改读语义令牌；设计截图 `design/screens/desktop-mono.png` / `desktop-color.png`。
+- **验收扩充**：Playwright/axe 测试共 21 项，新增三行 HUD 几何断言（桌面/检查器/移动端不遮挡）、dnd-kit 字序键盘重排、导出菜单视口防溢出与真实文件下载、Radix Slider、Toast 状态、宽屏工具栏按钮内容完整/不重叠、播放时时间码与进度/HUD 直写 DOM 更新、`tests/build.spec.js`（`file://` 单文件自包含与无外部请求）；axe 审计覆盖 sortable / preview / 图表 / mobile-demo，零违规。
 - **本地服务与启动脚本**：`tools/hq-align/server.py` 在存在 `dist/index.html` 时直接托管构建产物；`启动高精度修正.bat` 缺少构建产物时先执行 `npm run build`，然后打开 `dist/index.html`。
 
 ### Changed
 
-- **按四个设计 skill 审阅结果重做前端（Signal Desk / Operate 模式）**：深石油青中性面 + 纸白正文 + 信号青 `#2ec4b6` + 琥珀 `#f2a65a`；移除紫蓝强调色、展示字体 Bahnschrift、径向光晕、装饰性玻璃模糊、发光描边与过冲弹簧曲线。
+- **按四个设计 skill 审阅结果重做前端（Signal Desk / Operate 模式）**：最终配色为黑白主色 + 少量强调色——中性黑白灰中性面（`#0b0b0c` / `#111112` / `#171718` / `#202022`）+ 纸白正文与主强调 `#f2f2f2` + 琥珀 `#e8aa5f`（播放/提醒）+ 珊瑚红 `#e66d76`（危险）+ 钢蓝 `#9cbfef`（就绪），不使用绿色；移除紫蓝强调色、展示字体 Bahnschrift、径向光晕、装饰性玻璃模糊、发光描边与过冲弹簧曲线。
 - 统一系统 UI 无衬线字体承担全部界面角色；等宽字体仅用于时间码/标尺/测量值并启用 `tabular-nums`。
 - 全部字符型按钮图标替换为 Lucide（现由 `lucide-react` 提供）；新增 `NOTICE.md` 许可声明。
 - 空状态按 onboarding 五要素重构：价值说明、格式清单、主次操作、视觉锚点（BlurFade + BorderBeam）与“查看快捷键与操作说明”入口。

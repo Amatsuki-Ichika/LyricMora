@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Metronome,
   Pause,
@@ -8,7 +8,7 @@ import {
   Volume2,
   VolumeX
 } from "lucide-react";
-import { useApp } from "@/store";
+import { getState, subscribe, useApp } from "@/store";
 import { actions } from "@/app/controller";
 import { clamp, extent, formatClock } from "@/lib/format";
 import { Button } from "./ui/button";
@@ -17,11 +17,34 @@ import { Slider } from "./ui/slider";
 import { Tip } from "./ui/tooltip";
 import { cn } from "@/lib/utils";
 
-function PlaybackProgress({ playhead, duration }: { playhead: number; duration: number }) {
+function PlaybackProgress({ duration }: { duration: number }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const playheadRef = useRef(getState().playhead);
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
-  const ratio = duration > 0 ? clamp(playhead / duration, 0, 1) : 0;
+  const initial = getState().playhead;
+  const ratio = duration > 0 ? clamp(initial / duration, 0, 1) : 0;
+
+  // Playhead ticks update the bar, knob and ARIA values directly; no React render per frame.
+  useLayoutEffect(() => {
+    const apply = () => {
+      const playhead = getState().playhead;
+      playheadRef.current = playhead;
+      const r = duration > 0 ? clamp(playhead / duration, 0, 1) : 0;
+      if (fillRef.current) fillRef.current.style.transform = `scaleX(${r.toFixed(4)})`;
+      if (knobRef.current) knobRef.current.style.transform = `translate(-50%, -50%) translateX(${(r * 100).toFixed(3)}cqw)`;
+      const root = rootRef.current;
+      if (root) {
+        root.setAttribute("aria-valuenow", String(Math.round(r * 100)));
+        root.setAttribute("aria-valuetext", formatClock(playhead) + " / " + formatClock(duration));
+      }
+    };
+    apply();
+    return subscribe(apply);
+  }, [duration]);
 
   const seekFromPointer = (clientX: number) => {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -32,6 +55,7 @@ function PlaybackProgress({ playhead, duration }: { playhead: number; duration: 
 
   return (
     <div
+      ref={rootRef}
       id="progress"
       role="slider"
       tabIndex={0}
@@ -39,7 +63,7 @@ function PlaybackProgress({ playhead, duration }: { playhead: number; duration: 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(ratio * 100)}
-      aria-valuetext={formatClock(playhead) + " / " + formatClock(duration)}
+      aria-valuetext={formatClock(initial) + " / " + formatClock(duration)}
       title="拖拽跳转，或用左右方向键快进快退"
       data-dragging={dragging ? "true" : "false"}
       className="group relative flex h-7 min-w-[60px] flex-1 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
@@ -76,7 +100,7 @@ function PlaybackProgress({ playhead, duration }: { playhead: number; duration: 
           e.preventDefault();
           e.stopPropagation();
           const d = (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 5 : 1);
-          actions.seekTo(playhead + d);
+          actions.seekTo(playheadRef.current + d);
         } else if (e.key === "Home") {
           e.preventDefault();
           e.stopPropagation();
@@ -90,10 +114,12 @@ function PlaybackProgress({ playhead, duration }: { playhead: number; duration: 
     >
       <div ref={trackRef} className="relative h-[5px] w-full overflow-visible rounded-full bg-range-track [container-type:inline-size]">
         <div
+          ref={fillRef}
           className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-accent"
           style={{ transform: `scaleX(${ratio.toFixed(4)})` }}
         />
         <div
+          ref={knobRef}
           className={cn(
             "absolute left-0 top-1/2 size-[11px] rounded-full border-2 border-accent bg-text-strong",
             dragging && "ring-2 ring-accent/35"
@@ -105,9 +131,32 @@ function PlaybackProgress({ playhead, duration }: { playhead: number; duration: 
   );
 }
 
+function TimeReadout({ duration }: { duration: number }) {
+  const currentRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const apply = () => {
+      if (currentRef.current) currentRef.current.textContent = formatClock(getState().playhead);
+    };
+    apply();
+    return subscribe(apply);
+  }, []);
+  return (
+    <div className="time-readout hidden flex-none items-center gap-1.5 font-mono text-[13.5px] tabular-nums sm:flex">
+      <span ref={currentRef} id="time-current" className="text-text-strong">
+        {formatClock(getState().playhead)}
+      </span>
+      <span className="text-faint" aria-hidden="true">
+        /
+      </span>
+      <span id="time-total" className="text-[12.5px] text-muted">
+        {duration > 0 ? formatClock(duration) : "00:00.00"}
+      </span>
+    </div>
+  );
+}
+
 export function Player() {
   const playing = useApp((s) => s.playing);
-  const playhead = useApp((s) => s.playhead);
   const audioReady = useApp((s) => s.audioReady);
   const audioDuration = useApp((s) => s.audioDuration);
   const project = useApp((s) => s.project);
@@ -171,19 +220,9 @@ export function Player() {
         </Tip>
       </div>
 
-      <div className="time-readout hidden flex-none items-center gap-1.5 font-mono text-[13.5px] tabular-nums sm:flex">
-        <span id="time-current" className="text-text-strong">
-          {formatClock(playhead)}
-        </span>
-        <span className="text-faint" aria-hidden="true">
-          /
-        </span>
-        <span id="time-total" className="text-[12.5px] text-muted">
-          {duration > 0 ? formatClock(duration) : "00:00.00"}
-        </span>
-      </div>
+      <TimeReadout duration={duration} />
 
-      <PlaybackProgress playhead={playhead} duration={duration} />
+      <PlaybackProgress duration={duration} />
 
       <div
         className="vol-wrap hidden flex-none items-center gap-1.5 lg:flex"

@@ -1,7 +1,7 @@
 /*
  * Captures design screenshots from the offline single-file build:
- *   design/screens/desktop-mono.png   (Stage 1 grayscale-first pass)
- *   design/screens/desktop-color.png  (Stage 2 Signal Desk colour)
+ *   design/screens/desktop-mono.png   (Stage 1 pure grayscale pass)
+ *   design/screens/desktop-color.png  (Stage 2 monochrome-first Signal Desk palette)
  *   design/screens/mobile-color.png   (390×844, three-line HUD in flow)
  * and refreshes preview.png for the README.
  * Run: npm run build && npm run design:screens

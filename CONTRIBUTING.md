@@ -49,7 +49,7 @@ npm run design:penpot             # 如改动设计令牌/布局，重新生成 
 
 - **React 前端（`src/`）**：TypeScript + TSX；状态通过 `src/store.ts` 的 `useApp(selector)` 订阅，动作集中在 `src/app/controller.ts` 的 `actions`。界面组件尽量保持纯展示（如 `LyricsHudView`、`EmptyStateView`、`PreviewDialogView`），便于 Storybook 单测与复用。
 - **组件库**：`src/components/ui/` 为拷入并改写过的 shadcn/ui 风格组件（基于 Radix UI），沿用 `cn()` + `cva` + `data-slot`；图标统一使用 `lucide-react`；浮层、动效、Toast、拖拽、图表分别使用 Floating UI、Motion、Sonner、dnd-kit、Recharts。不要引入第二套 UI 框架或远程资源。
-- **设计令牌**：颜色/字体/圆角/阴影/缓动定义在 `src/styles/tokens.css`，经 `src/styles/app.css` 的 Tailwind `@theme inline` 暴露为工具类。新增或修改颜色时先在 `[data-theme="mono"]` 完成灰度层级校验，再更新 `:root` 的 Signal Desk 色值，并同步 `design/penpot/build.mjs`。禁止紫蓝强调色、渐变文字、装饰性光晕/玻璃模糊与硬编码孤立色值。
+- **设计令牌**：颜色/字体/圆角/阴影/缓动定义在 `src/styles/tokens.css`，经 `src/styles/app.css` 的 Tailwind `@theme inline` 暴露为工具类。新增或修改颜色时先在 `[data-theme="mono"]` 完成纯灰度层级校验，再更新 `:root` 的黑白主色 + 强调色色值，并同步 `design/penpot/build.mjs`。页面以中性黑白灰为主，不使用绿色/青色或紫蓝强调色，禁止渐变文字、装饰性光晕/玻璃模糊与硬编码孤立色值。
 - **旧引擎（`js/`）**：`formats.js`、`romaji.js`、`beat.js`、`align.js`、`audio.js`、`timeline.js` 保持 IIFE + `"use strict"` + `var/function` + `window.*` 风格，由 `src/legacy/legacy.ts` 导入；不要混入 ESM `import/export`，也不要向其中添加界面逻辑。
 - **单文件离线约束**：`dist/`、`storybook-static/`、`node_modules/` 不提交（见 `.gitignore`）；`design/penpot/*.penpot`、`design/penpot/lyricflow.tokens.json`、`design/screens/*.png` 是刻意的设计交付物。
 - **Python**：兼容 Python 3.12；新增逻辑优先纯函数、无随机性，便于回归测试；异常在服务层统一转成 JSON 错误。

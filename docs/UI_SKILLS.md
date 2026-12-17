@@ -1,9 +1,10 @@
 # 前端设计 Skill 与四步工具栈落地记录
 
-本文件记录两轮工作：
+本文件记录三轮工作：
 
 1. **第一轮**：逐份阅读 UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的原始说明，并用其规则把界面重做为 Signal Desk 方向。
-2. **第二轮**（当前）：按用户要求把“四步工具栈”全部落地——设计 skill → Penpot / shadcn/ui + Tailwind + Radix + Lucide → Motion / Magic UI / Floating UI / Sonner / dnd-kit / Recharts → Storybook + Playwright；同时执行“先黑白、之后按设计重新上色”的色彩流程，并把歌词预览框缩为三行且不遮挡其他元素。
+2. **第二轮**：按用户要求把“四步工具栈”全部落地——设计 skill → Penpot / shadcn/ui + Tailwind + Radix + Lucide → Motion / Magic UI / Floating UI / Sonner / dnd-kit / Recharts → Storybook + Playwright；同时把歌词预览框缩为三行且不遮挡其他元素。
+3. **第三轮**（当前）：按用户反馈修正配色理解——**整个页面以黑白为主色，其他颜色只作强调色，移除绿色/青色**；修复宽屏下罗马音按钮文字溢出压到相邻按钮；修复播放时横向滚动卡顿（调色板缓存、HUD/Player 改为 store 订阅直写 DOM、滚动期间关闭 hover 过渡、波形单路径绘制）。
 
 ## 一、阅读来源（2026-12-17，浅克隆官方仓库）
 
@@ -22,7 +23,7 @@ Impeccable 的 CLI（`impeccable context` / `detect` / `shot`）在当前环境�
 
 - Pattern：**App Shell**（工具栏动作、高信息密度、键盘导航，无营销 hero）。
 - Style：**Flat Design**（清晰 1px 边界、高对比中性面、克制阴影与动效）。
-- Color：teal focus + action orange（检索给的是浅色变体；结合暗环境音频工作台场景，采用同色相逻辑的深色石油青中性面 + 青信号色 + 琥珀播放头）。
+- Color：检索最初给出 teal focus + action orange；第二轮曾据此做出石油青底 + 青色信号，第三轮按用户明确反馈改为**黑白主色 + 强调色**（纸白主强调 + 琥珀/珊瑚红/钢蓝，不使用绿色）。
 - Anti-patterns：复杂 onboarding、慢性能；Pre-Delivery Checklist：SVG 图标、可见焦点、对比度、reduced-motion、375/768/1024/1440 适配、可点击 cursor。
 - `--domain style "dark professional creative tool"` 命中 **Adobe Spectrum**，支持“专业工具而非炫技页面”的方向。
 
@@ -34,7 +35,7 @@ Impeccable 的 CLI（`impeccable context` / `detect` / `shot`）在当前环境�
 - 语义令牌 + 对比度：令牌集中在 `src/styles/tokens.css`，通过 `src/styles/app.css` 的 Tailwind v4 `@theme inline` 映射到工具类；正文与弱化文字均 ≥ 4.5:1。
 - 优先级规则：可见焦点环（2px）、图标按钮可访问名称、原生控件语义、Lucide SVG 图标、按钮按下反馈、hover 过渡、`prefers-reduced-motion`、移动端无页面横向溢出。
 - 关键修复：保留页面缩放（无 `maximum-scale`）；可滚动弹窗正文与字序列表可聚焦；进度条 `role="slider"`；所有按钮有可访问名。
-- 新增：**先黑白再上色**——`[data-theme="mono"]` 只校验明度层级，再在 `:root` 套 Signal Desk 色板。
+- 新增：**先黑白再上色**——`[data-theme="mono"]` 做纯灰度层级校验，最终 `:root` 仍以黑白为主色，只把少量色相留给状态强调。
 
 ### 2. Taste Skill（`design-taste-frontend` 2.5.1）
 
@@ -55,7 +56,7 @@ Impeccable 的 CLI（`impeccable context` / `detect` / `shot`）在当前环境�
 - **Tooltip**：Radix Tooltip Provider（`delayDuration=380`、`skipDelayDuration=450`、`disableHoverableContent`）实现首次延迟 380ms（`data-state="delayed-open"`）、相邻 450ms 内即时无动画（`data-state="instant-open"`、`animate-none`）、离开立即关闭。
 - **导出菜单**：Floating UI 负责定位与防溢出（`offset` + `flip` + `shift` + `size`），Motion 负责 origin 感知进入/退出；键盘打开 `data-instant="true"` 跳过动画并聚焦第一项。
 - **Toasts**：`ask-sonner` 的原则与现成组件一起采用——Sonner 负责实现（状态图标、同轴进出、`visibleToasts=1`、弹窗打开时自动移到右上角）。
-- **性能**：进度条 / HUD 进度 / 播放进度用 `transform: scaleX()` 或 `translateX(cqw)`；hover 位移只在 `(hover: hover) and (pointer: fine)`；焦点环不参与过渡。
+- **性能**：进度条 / HUD 进度 / 播放进度用 `transform: scaleX()` 或 `translateX(cqw)`；播放头同位更新改为 `store.subscribe` 直写 DOM，不触发 React 逐帧渲染；滚动期间关闭字块 hover 过渡；Canvas 调色板缓存、波形单路径填充；hover 位移只在 `(hover: hover) and (pointer: fine)`；焦点环不参与过渡。
 - **拖拽**：连续时间轴仍使用 1:1 原生 pointer + rAF（磁吸节点/空白删除/行内缩放），不套弹簧；检查器字序列表使用 dnd-kit。
 - **`pick-ui-library`**：用户明确要求四步全量采用，因此上一轮“全部不引入 React 库”的结论被取代；按“够用且可维护”保留连续时间轴引擎为原生实现，仅在其周围用 React + 上述库重构界面。
 
@@ -73,7 +74,7 @@ Impeccable 的 CLI（`impeccable context` / `detect` / `shot`）在当前环境�
 
 ### 第一步 · 审美与动效 skill 包
 
-UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落地见上。配色按额外要求改为两阶段：灰度先行（`[data-theme="mono"]` + Penpot Mono 页面 + `design/screens/desktop-mono.png`），随后按 Signal Desk 上色（`:root` + Penpot 彩色页面 + `desktop-color.png`）。
+UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落地见上。配色按额外要求执行两阶段：纯灰度校验（`[data-theme="mono"]` + Penpot Mono 页面 + `design/screens/desktop-mono.png`），然后在同一中性基底上用少量强调色定稿（`:root` + Penpot 定稿页面 + `desktop-color.png`）。第三轮确认“黑白为主色”是最终形态：页面本体不再使用石油青/绿色。
 
 ### 第二步 · 高命中率主力底座
 
@@ -98,7 +99,7 @@ UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落�
 
 ### 第四步 · 预览与自动验收
 
-- **Storybook 11**（`@storybook/react-vite`）：`.storybook/main.ts`、`.storybook/preview.tsx`；全局 `Theme` 工具栏在 Color / Mono 切换；stories 覆盖 Foundations（灰度→彩色对照）、LyricsHud（播放中 / 开头 / 末尾 / 日文罗马音，可调 playhead）、EmptyState、Controls（按钮/切换/Tooltip/导出菜单）、SortableWordOrder（可交互重排）、CorrectionShiftChart（普通与仅重复句）、PreviewDialog（修正预览）。`npm run build-storybook` 已通过。
+- **Storybook 11**（`@storybook/react-vite`）：`.storybook/main.ts`、`.storybook/preview.tsx`；全局 `Theme` 工具栏在 Color（黑白主色 + 强调色）/ Mono（纯灰度）切换；stories 覆盖 Foundations（灰度 → 黑白主色 + 强调色对照）、LyricsHud（播放中 / 开头 / 末尾 / 日文罗马音，可调 playhead）、EmptyState、Controls（按钮/切换/Tooltip/导出菜单）、SortableWordOrder（可交互重排）、CorrectionShiftChart（普通与仅重复句）、PreviewDialog（修正预览）。`npm run build-storybook` 已通过。
 - **Playwright 1.66 + axe-core**：`tests/smoke.spec.js`、`tests/accessibility.spec.js`、`tests/build.spec.js`；`npm run test:ui` 先执行单文件构建再运行全部测试（详见下方验收）。
 
 ### 三行歌词预览（HUD）与不遮挡
@@ -115,7 +116,7 @@ UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落�
 - **Penpot 实时编辑**：无法在当前环境运行 Penpot 服务；交付的是官方库生成的可导入原型与令牌，并如实记录未在实时实例中打开检查。
 - **Storybook 不测试完整应用控制器**：组件 stories 以纯展示或可交互局部状态为主；完整工作流仍由 Playwright 在真实页面验收。
 - **连续时间轴拖拽保持原生**：`js/timeline.js` 的磁吸、幽灵空白、行内编辑、超短字等复杂手势不适合套 React 拖拽库；dnd-kit 用于检查器字序列表而非替代时间轴。
-- **高频播放头/画布不进 React 重渲染**：播放 tick 调用 `timeline.updatePlayhead()`/`drawSpectrum()` 原生方法，只让 `playhead` 的订阅组件（HUD、Player）更新，避免整棵组件树逐帧渲染。
+- **高频播放头/画布不进 React 重渲染**：播放 tick 调用 `timeline.updatePlayhead()`/`drawSpectrum()` 原生方法；HUD 仅在当前行切换时重渲染，逐字进度/进度条百分比与播放器时间码/进度条/ARIA 值通过 `store.subscribe` 直接写 DOM，整棵树不再逐帧渲染。横向滚动期间 `#timeline.is-scrolling` 关闭字块 hover 过渡，Canvas 使用缓存的 CSS 令牌调色板并以单条填充路径绘制波形。
 - **首版结论已被取代**：第一轮记录的“不迁移 React/Tailwind/shadcn/Penpot/Storybook、不引入 Motion/Floating UI/Sonner/dnd-kit/Recharts”是当时基于原约束的取舍；用户明确要求四步全部采用后已按本文件落地。
 
 ## 六、验收
@@ -123,6 +124,12 @@ UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落�
 - `npm run typecheck`、`npm run check:js`、`npm run build`（单文件 `dist/index.html`）通过。
 - `npm run build-storybook` 通过（Storybook 11 静态构建）。
 - `npm run design:penpot` 生成 `lyricflow-prototype.penpot`（3 页 / 12 原型画板 + 令牌画板）与 `lyricflow.tokens.json`。
-- `npm run test:ui`：19 项 Playwright 测试通过（16 项界面/交互 + 2 项 axe-core 审计 + 1 项 `file://` 单文件构建验收）；axe 覆盖 empty / demo / inspector / sortable / help / correction / preview（含图表）/ mobile-empty / mobile-demo，零违规。
-- `file://dist/index.html` 直接打开验证通过（背景色 `rgb(10, 18, 21)`、示例 40 字、三行 HUD 可见、无外部请求）。
-- 设计截图：`design/screens/desktop-mono.png`（灰度先行）与 `design/screens/desktop-color.png`（Signal Desk 定稿）。
+- `npm run test:ui`：21 项 Playwright 测试通过（18 项界面/交互 + 2 项 axe-core 审计 + 1 项 `file://` 单文件构建验收）；axe 覆盖 empty / demo / inspector / sortable / help / correction / preview（含图表）/ mobile-empty / mobile-demo，零违规。第三轮新增宽屏工具栏按钮不溢出/不重叠与播放时 DOM 实时更新两项回归测试。
+- `file://dist/index.html` 直接打开验证通过（背景色 `rgb(11, 11, 12)`、示例 40 字、三行 HUD 可见、无外部请求）。
+- 设计截图：`design/screens/desktop-mono.png`（纯灰度校验）与 `design/screens/desktop-color.png`（黑白主色 + 强调色定稿）。
+
+### 第三轮补充（配色 / 按钮 / 性能）
+
+- 配色：`tokens.css`、Penpot `COLOR`、Storybook Foundations、`index.html` favicon/theme-color 同步为中性黑白灰主色 + 纸白主强调 + 琥珀/珊瑚红/钢蓝状态强调，移除所有绿色/青色；`[data-theme="mono"]` 保留为纯灰度校验。
+- 工具栏：`btn-romaji` 不再使用固定 28px 的 `icon-sm`，改为自适应宽度；工具栏文字标签断点调整到 `min-[1520px]`、提示语到 `min-[1760px]`，宽屏下“罗马音”文字完整显示且不与相邻按钮重叠、不把工具栏挤出视口。
+- 滚动性能：`js/timeline.js` 调色板按 `data-theme` 缓存、波形改为单路径填充；`LyricsHud` / `Player` 不再逐帧 React 重渲染；`#timeline.is-scrolling` 期间禁用 hover 过渡。

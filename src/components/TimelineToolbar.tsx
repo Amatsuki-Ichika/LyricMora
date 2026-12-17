@@ -96,9 +96,9 @@ export function TimelineToolbar() {
         onClick={actions.addLineAtPlayhead}
       >
         <Plus aria-hidden="true" />
-        <span className="hidden min-[1400px]:inline">新增行</span>
+        <span className="hidden min-[1520px]:inline">新增行</span>
       </Button>
-      <span className="toolbar-hint hidden whitespace-nowrap text-[13px] text-faint min-[1460px]:inline">
+      <span className="toolbar-hint hidden whitespace-nowrap text-[13px] text-faint min-[1760px]:inline">
         拖动边界联动相邻字 · Alt 断开磁吸
       </span>
       <span className="flex-1" />
@@ -111,14 +111,14 @@ export function TimelineToolbar() {
         <Tip label="显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）">
           <Toggle
             id="btn-romaji"
-            size="icon-sm"
-            className="icon-control h-7 px-2"
+            size="sm"
+            className="icon-control h-7 gap-1.5 px-2"
             pressed={romaji}
             onPressedChange={actions.toggleRomaji}
             aria-label="罗马音"
           >
             <Languages aria-hidden="true" />
-            <span className="hidden min-[1400px]:inline">罗马音</span>
+            <span className="hidden min-[1520px]:inline">罗马音</span>
           </Toggle>
         </Tip>
         <Tip label={showLyrics ? "隐藏当前字歌词预览（三行）" : "显示当前字歌词预览（三行）"}>
@@ -159,7 +159,7 @@ export function TimelineToolbar() {
             onClick={() => actions.openCorrection("all")}
           >
             <Sparkles aria-hidden="true" />
-            <span className="hidden min-[1400px]:inline">修正</span>
+            <span className="hidden min-[1520px]:inline">修正</span>
             <i
               id="hq-dot"
               aria-hidden="true"
@@ -178,7 +178,7 @@ export function TimelineToolbar() {
               onClick={actions.reviewNext}
             >
               <TriangleAlert aria-hidden="true" className="size-3.5" />
-              <span className="hidden min-[1400px]:inline">待确认</span>
+              <span className="hidden min-[1520px]:inline">待确认</span>
               <b id="review-count" className="font-mono text-[12px] font-semibold">
                 {reviewCount}
               </b>
@@ -203,7 +203,7 @@ export function TimelineToolbar() {
             onClick={() => actions.detectBeats(true)}
           >
             <AudioWaveform aria-hidden="true" />
-            <span className="hidden min-[1400px]:inline">识拍</span>
+            <span className="hidden min-[1520px]:inline">识拍</span>
           </Button>
         </Tip>
         <BpmInput />
@@ -225,7 +225,7 @@ export function TimelineToolbar() {
         className="zoom-wrap hidden h-auto flex-none items-center gap-0.5 px-1 lg:flex"
         title="时间轴缩放 (Ctrl + 滚轮)"
       >
-        <span className="zoom-caption hidden text-[12px] text-faint min-[1400px]:inline">缩放</span>
+        <span className="zoom-caption hidden text-[12px] text-faint min-[1520px]:inline">缩放</span>
         <Tip label="缩小时间轴">
           <Button
             id="btn-zoom-out"

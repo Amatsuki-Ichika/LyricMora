@@ -388,6 +388,62 @@ test.describe("LyricFlow UI acceptance", () => {
     await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
   });
 
+  test("wide toolbar keeps the romaji label inside its button without overlapping neighbors", async ({ page }) => {
+    await loadDemo(page);
+    for (const width of [1440, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(100);
+      const g = await page.evaluate(() => {
+        const tb = document.getElementById("timeline-toolbar");
+        const romaji = document.getElementById("btn-romaji");
+        const lyrics = document.getElementById("btn-lyrics");
+        const rr = romaji.getBoundingClientRect();
+        const lr = lyrics.getBoundingClientRect();
+        return {
+          toolbarOverflow: tb.scrollWidth - tb.clientWidth,
+          romaji: { right: rr.right, width: rr.width, scrollWidth: romaji.scrollWidth, clientWidth: romaji.clientWidth },
+          lyrics: { left: lr.left, right: lr.right },
+          labelDisplay: getComputedStyle(romaji.querySelector("span")).display
+        };
+      });
+      expect(g.toolbarOverflow, "toolbar fits at " + width).toBeLessThanOrEqual(1);
+      expect(g.romaji.scrollWidth, "romaji content fits at " + width).toBeLessThanOrEqual(g.romaji.clientWidth + 1);
+      expect(g.romaji.right, "romaji does not overlap lyrics at " + width).toBeLessThanOrEqual(g.lyrics.left + 0.5);
+      if (width >= 1600) {
+        expect(g.labelDisplay).not.toBe("none");
+        expect(g.romaji.width).toBeGreaterThan(50);
+      }
+    }
+  });
+
+  test("playback updates readouts, progress slider and HUD word progress imperatively", async ({ page }) => {
+    await loadDemo(page);
+    const initialTime = await page.locator("#time-current").textContent();
+    expect(initialTime).toBe("00:00.00");
+    expect(await page.locator("#progress").getAttribute("aria-valuenow")).toBe("0");
+    await page.locator("#btn-play").click();
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "暂停");
+
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById("time-current").textContent), { timeout: 4000 })
+      .not.toBe(initialTime);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const el = document.querySelector('[data-hud-word]');
+            return el ? parseFloat(getComputedStyle(el).getPropertyValue("--p")) || 0 : 0;
+          }),
+        { timeout: 4000 }
+      )
+      .toBeGreaterThan(0);
+    const progress = Number(await page.locator("#progress").getAttribute("aria-valuenow"));
+    expect(progress).toBeGreaterThanOrEqual(1);
+    expect(await page.locator("#progress").getAttribute("aria-valuetext")).toMatch(/00:00\.\d\d \/ 00:30\.00/);
+    await page.locator("#btn-stop").click();
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
+  });
+
   test("coarse pointer targets are at least 44px", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
     const page = await context.newPage();

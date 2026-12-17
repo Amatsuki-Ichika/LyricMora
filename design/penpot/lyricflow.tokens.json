@@ -59,22 +59,22 @@
       "accent": {
         "$type": "color",
         "$value": "#e8e8e8",
-        "$description": "信号色"
+        "$description": "主强调 · 纸白"
       },
       "amber": {
         "$type": "color",
         "$value": "#c8c8c8",
-        "$description": "播放 / 提醒"
+        "$description": "播放 / 提醒 · 琥珀"
       },
       "danger": {
         "$type": "color",
         "$value": "#e2e2e2",
-        "$description": "危险"
+        "$description": "危险 · 珊瑚红"
       },
       "success": {
         "$type": "color",
         "$value": "#dedede",
-        "$description": "成功"
+        "$description": "就绪 · 钢蓝"
       }
     },
     "radius": {
@@ -106,78 +106,78 @@
     "color": {
       "bg": {
         "$type": "color",
-        "$value": "#0a1215",
+        "$value": "#0b0b0c",
         "$description": "画布"
       },
       "bg-elev": {
         "$type": "color",
-        "$value": "#0e181c",
+        "$value": "#111112",
         "$description": "顶栏 / 播放器"
       },
       "toolbar": {
         "$type": "color",
-        "$value": "#0c161a",
+        "$value": "#0e0e0f",
         "$description": "工具栏"
       },
       "panel": {
         "$type": "color",
-        "$value": "#121f24",
+        "$value": "#171718",
         "$description": "面板"
       },
       "panel2": {
         "$type": "color",
-        "$value": "#17282e",
+        "$value": "#202022",
         "$description": "浮层"
       },
       "border": {
         "$type": "color",
-        "$value": "#22353c",
+        "$value": "#2b2b2e",
         "$description": "结构线"
       },
       "border-strong": {
         "$type": "color",
-        "$value": "#3d5660",
+        "$value": "#4a4a4e",
         "$description": "浮层边界"
       },
       "text": {
         "$type": "color",
-        "$value": "#edf2ef",
+        "$value": "#ececec",
         "$description": "正文"
       },
       "text-strong": {
         "$type": "color",
-        "$value": "#f7fbf8",
+        "$value": "#fafafa",
         "$description": "强调文字"
       },
       "muted": {
         "$type": "color",
-        "$value": "#aabbb9",
+        "$value": "#b3b3b3",
         "$description": "辅助文字"
       },
       "faint": {
         "$type": "color",
-        "$value": "#819593",
+        "$value": "#8d8d91",
         "$description": "元数据"
       },
       "accent": {
         "$type": "color",
-        "$value": "#2ec4b6",
-        "$description": "信号色"
+        "$value": "#f2f2f2",
+        "$description": "主强调 · 纸白"
       },
       "amber": {
         "$type": "color",
-        "$value": "#f2a65a",
-        "$description": "播放 / 提醒"
+        "$value": "#e8aa5f",
+        "$description": "播放 / 提醒 · 琥珀"
       },
       "danger": {
         "$type": "color",
-        "$value": "#ef7075",
-        "$description": "危险"
+        "$value": "#e66d76",
+        "$description": "危险 · 珊瑚红"
       },
       "success": {
         "$type": "color",
-        "$value": "#63cf91",
-        "$description": "成功"
+        "$value": "#9cbfef",
+        "$description": "就绪 · 钢蓝"
       }
     },
     "radius": {
@@ -209,7 +209,7 @@
     {
       "name": "灰度先行 Mono",
       "group": "Theme",
-      "description": "Stage 1 wireframe / hierarchy pass",
+      "description": "Stage 1 pure grayscale hierarchy pass",
       "isSource": false,
       "selectedTokenSets": {
         "Mono": "enabled",
@@ -219,7 +219,7 @@
     {
       "name": "Signal Desk",
       "group": "Theme",
-      "description": "Stage 2 colour pass on the same structure",
+      "description": "Stage 2 monochrome-first palette: neutral black/white base with sparse amber/red/steel-blue accents",
       "isSource": true,
       "selectedTokenSets": {
         "Mono": "disabled",

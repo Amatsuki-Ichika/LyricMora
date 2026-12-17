@@ -16,9 +16,10 @@ const TOKENS: Array<{ label: string; token: string; swatch: string; fg?: string 
   { label: "结构线", token: "--border-strong", swatch: "bg-border-strong" },
   { label: "正文", token: "--text", swatch: "bg-text" },
   { label: "弱化文字", token: "--faint", swatch: "bg-faint" },
-  { label: "信号色", token: "--accent", swatch: "bg-accent" },
-  { label: "播放/提醒", token: "--amber", swatch: "bg-amber" },
-  { label: "危险", token: "--danger", swatch: "bg-danger" }
+  { label: "主强调 · 纸白", token: "--accent", swatch: "bg-accent" },
+  { label: "播放/提醒 · 琥珀", token: "--amber", swatch: "bg-amber" },
+  { label: "危险 · 珊瑚红", token: "--danger", swatch: "bg-danger" },
+  { label: "就绪 · 钢蓝", token: "--success", swatch: "bg-success" }
 ];
 
 function ThemePanel({ theme, title, subtitle }: { theme: "mono" | "color"; title: string; subtitle: string }) {
@@ -67,18 +68,18 @@ function ThemePanel({ theme, title, subtitle }: { theme: "mono" | "color"; title
 }
 
 export const GrayscaleFirstThenColor: Story = {
-  name: "灰度先行 → Signal Desk 上色",
+  name: "灰度校验 → 黑白主色 + 强调色",
   render: () => (
     <div className="flex flex-col gap-4 xl:flex-row">
       <ThemePanel
         theme="mono"
-        title="Stage 1 · 黑白层级校验"
-        subtitle="只用明度与 1px 结构线检查信息层级、密度、焦点与选中态；不使用任何色相。"
+        title="Stage 1 · 纯灰度层级校验"
+        subtitle="只用明度与 1px 结构线检查信息层级、密度、焦点与选中态；完全不使用色相。"
       />
       <ThemePanel
         theme="color"
-        title="Stage 2 · Signal Desk 定稿配色"
-        subtitle="在同一结构上按设计系统上色：深石油青中性面 + 纸白正文 + 信号青 + 磁带琥珀。"
+        title="Stage 2 · Signal Desk 定稿（黑白主色 + 强调色）"
+        subtitle="页面主体保持中性黑白灰：纸白作主强调，琥珀/珊瑚红/钢蓝只用于少量状态信号；不使用绿色。"
       />
     </div>
   )

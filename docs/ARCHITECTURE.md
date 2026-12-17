@@ -77,7 +77,7 @@ project = {
 | `src/components/DropOverlay.tsx` | 文件拖放遮罩（Motion 淡入淡出）。 |
 | `src/components/ui/*` | shadcn/ui 风格基础组件（基于 `@radix-ui/*`）：Button、Dialog、AlertDialog、Tooltip（`Tip` 辅助）、Slider、Input/Textarea、Label、Toggle、Badge、Separator、Checkbox、RadioGroup、Tabs。 |
 | `src/components/magicui/*` | Magic UI 改编组件：NumberTicker、BlurFade、BorderBeam。 |
-| `src/styles/tokens.css` | 语义令牌：`:root`（Signal Desk）与 `[data-theme="mono"]`（灰度先行）。 |
+| `src/styles/tokens.css` | 语义令牌：`:root`（黑白主色 + 强调色）与 `[data-theme="mono"]`（纯灰度校验）。 |
 | `src/styles/app.css` | Tailwind v4、`@theme inline`、基础样式、按钮按压反馈、`.modal`/`.modal-overlay` keyframes、`.lf-slider-*`、Sonner 令牌样式、粗指针与 reduced-motion 规则。 |
 | `src/styles/timeline.css` | 时间轴字块/行标记/播放头/扫描线/行内编辑样式；颜色使用 `color-mix(var(--token))`，随主题切换。 |
 | `design/penpot/build.mjs` | 用 `@penpot/library` 生成多页面 `.penpot` 原型与 DTCG 令牌。 |
@@ -122,7 +122,7 @@ project = {
 
 ## 7. 设计系统与界面实现
 
-- 令牌：`src/styles/tokens.css` 定义 `:root`（Signal Desk）与 `[data-theme="mono"]`（灰度先行）；`src/styles/app.css` 用 Tailwind v4 `@theme inline` 映射为颜色/字体/缓动/阴影工具类，并提供基础层、按钮按压反馈、弹窗 keyframes、滑块原语、Sonner 样式、粗指针与 reduced-motion 规则。
+- 令牌：`src/styles/tokens.css` 定义 `:root`（黑白主色 + 琥珀/珊瑚红/钢蓝强调色）与 `[data-theme="mono"]`（纯灰度校验）；`src/styles/app.css` 用 Tailwind v4 `@theme inline` 映射为颜色/字体/缓动/阴影工具类，并提供基础层、按钮按压反馈、弹窗 keyframes、滑块原语、Sonner 样式、粗指针与 reduced-motion 规则。
 - shadcn/ui 风格组件：`src/components/ui/` 基于 `@radix-ui/*`，统一 `cn()`、`data-slot` 与 cva；`components.json` 指向 `src/styles/app.css` 与 `@/components/ui` 别名。
 - Tooltip：全局 `TooltipProvider`（`delayDuration=380`、`skipDelayDuration=450`、`disableHoverableContent`），`Tip` 辅助包裹图标按钮；Radix 自动切换 `data-state="delayed-open"` / `"instant-open"`。
 - 导出菜单：Floating UI `offset/flip/shift/size`；Motion origin 动画；`data-instant` 供样式与测试识别键盘打开。
@@ -133,12 +133,12 @@ project = {
 
 ## 8. 自动化验收、Storybook 与 Penpot
 
-- `tests/smoke.spec.js`（Playwright，Chromium headless，16 项）：空状态/示例、skip link/缩放、Lucide 图标可访问名、Radix Tooltip 延迟与热切换、导出菜单键盘与视口防溢出+下载、检查器文字编辑与锁定撤销、dnd-kit 字序键盘重排、帮助弹窗焦点循环与恢复、浏览器快速修正预览（Recharts 图表、应用与撤销）、三行 HUD 流式布局与不遮挡（桌面/检查器/移动端）、320/390 窄屏无溢出、减弱动效、Radix Slider/切换、原生 Space 激活与时间轴播放、44px 粗指针目标。
+- `tests/smoke.spec.js`（Playwright，Chromium headless，18 项）：空状态/示例、skip link/缩放、Lucide 图标可访问名、Radix Tooltip 延迟与热切换、导出菜单键盘与视口防溢出+下载、检查器文字编辑与锁定撤销、dnd-kit 字序键盘重排、帮助弹窗焦点循环与恢复、浏览器快速修正预览（Recharts 图表、应用与撤销）、三行 HUD 流式布局与不遮挡（桌面/检查器/移动端）、320/390 窄屏无溢出、减弱动效、Radix Slider/切换、原生 Space 激活与时间轴播放、44px 粗指针目标、宽屏工具栏（罗马音按钮内容完整且不与相邻按钮重叠）、播放时时间码/进度条/HUD 逐字进度直写 DOM 更新。
 - `tests/accessibility.spec.js`（2 项）：axe-core（WCAG 2.0/2.1/2.2 A+AA + best-practice），桌面各状态与移动端空状态/示例零违规。
 - `tests/build.spec.js`（1 项）：校验 `dist/index.html` 无外部 `<script src>`/样式表引用，通过 `file://` 直接加载、载入示例、显示三行 HUD，且无外部 HTTP(S) 请求（忽略可选的本地 HQ ping）。
 - `playwright.config.js`：`npm run test:ui` 先执行 `npm run build`；测试期间 `webServer` 启动 `npm run dev`（或复用已运行的 8791），收集 `pageerror` 作为失败条件。
 - Storybook：`.storybook/preview.tsx` 提供主题切换与 `TooltipProvider`；`src/stories/*.stories.tsx` 覆盖 Foundations、LyricsHud、EmptyState、Controls/ExportMenu、SortableWordOrder、CorrectionShiftChart、PreviewDialog。`npm run build-storybook` 验证可构建。
-- Penpot：`design/penpot/build.mjs` 使用 `@penpot/library` 生成 3 页 `.penpot`（Mono 灰度原型 / Signal Desk 彩色定稿 / 设计令牌）与 DTCG 令牌；`design/screens/` 保存灰度与彩色截图。
+- Penpot：`design/penpot/build.mjs` 使用 `@penpot/library` 生成 3 页 `.penpot`（Mono 灰度原型 / Signal Desk 黑白主色定稿 / 设计令牌）与 DTCG 令牌；`design/screens/` 保存灰度与彩色截图。
 
 ## 9. 扩展建议
 

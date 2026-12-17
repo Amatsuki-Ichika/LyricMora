@@ -34,10 +34,10 @@
 | 原型、组件工作台与验收 | Penpot 原型（`design/penpot/lyricflow-prototype.penpot`，由官方 `@penpot/library` 生成）、Storybook、Playwright、axe-core |
 | 可选本地服务 | `tools/hq-align`：FastAPI + Demucs + Transformers（Python 3.12） |
 
-### 设计流程：先黑白，再按设计上色
+### 设计流程：黑白为主色，其他颜色只作强调
 
-1. **Stage 1 · 灰度先行**：`[data-theme="mono"]` 只用明度与 1px 结构线校验信息层级、密度、焦点与选中态；Penpot 的 `01 灰度原型 Mono` 页面与 `design/screens/desktop-mono.png` 对应此阶段。
-2. **Stage 2 · Signal Desk 上色**：在同一结构上应用深石油青中性面 + 纸白正文 + 信号青 `#2ec4b6` + 磁带琥珀 `#f2a65a`；Penpot 的 `02 彩色定稿 Signal Desk` 页面与 `design/screens/desktop-color.png` 对应定稿。
+1. **Stage 1 · 纯灰度校验**：`[data-theme="mono"]` 只用明度与 1px 结构线校验信息层级、密度、焦点与选中态；Penpot 的 `01 灰度原型 Mono` 页面与 `design/screens/desktop-mono.png` 对应此阶段。
+2. **Stage 2 · Signal Desk 定稿**：整个页面保持中性黑白灰为主色（画布 `#0b0b0c`、面板 `#171718`、纸白正文 `#ececec`），纸白 `#f2f2f2` 作主强调，琥珀 `#e8aa5f`（播放头/提醒）、珊瑚红 `#e66d76`（危险）、钢蓝 `#9cbfef`（就绪）仅作少量状态强调，不使用绿色；Penpot 的 `02 定稿配色 Signal Desk` 页面与 `design/screens/desktop-color.png` 对应定稿。
 
 完整规则见 [`DESIGN.md`](DESIGN.md)，四个设计 skill（UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable）与四步工具栈的逐项落地/取舍见 [`docs/UI_SKILLS.md`](docs/UI_SKILLS.md)，Penpot 原型的导入与再生成见 [`design/penpot/README.md`](design/penpot/README.md)。
 
@@ -97,7 +97,7 @@ npm run storybook         # http://localhost:6006
 npm run build-storybook   # 静态构建到 storybook-static/（不提交）
 ```
 
-Storybook 右上角工具栏可在 **Color · Signal Desk** 与 **Mono · 灰度先行** 之间切换；stories 覆盖设计令牌对照、三行 HUD（播放中 / 开头 / 末尾 / 日文罗马音）、空状态、控件与导出菜单、dnd-kit 字序列表、Recharts 位移图表与修正预览弹窗。
+Storybook 右上角工具栏可在 **Color · 黑白主色 + 强调色** 与 **Mono · 纯灰度** 之间切换；stories 覆盖设计令牌对照、三行 HUD（播放中 / 开头 / 末尾 / 日文罗马音）、空状态、控件与导出菜单、dnd-kit 字序列表、Recharts 位移图表与修正预览弹窗。
 
 ### 浏览器验收测试（面向贡献者）
 
@@ -107,7 +107,7 @@ npx playwright install chromium   # 若本机尚无 Playwright 浏览器
 npm run test:ui                   # 会先执行 npm run build，再运行 Playwright + axe
 ```
 
-若本机已有 Chromium，可通过环境变量 `CHROMIUM_PATH` 指定可执行文件路径。测试覆盖：空状态与示例载入、skip link 与页面缩放、Lucide 图标可访问名、Radix Tooltip 延迟与相邻即时切换、Floating UI 导出菜单（键盘与视口防溢出 + 实际下载）、检查器编辑与锁定撤销、dnd-kit 字序键盘排序、帮助弹窗焦点循环与恢复、浏览器快速修正预览（逐行列表 + Recharts 图表 + 应用/撤销）、三行 HUD 几何断言（桌面、检查器打开、移动端均不遮挡其他元素）、390/320 窄屏无页面溢出、减弱动效、Radix Slider 与切换、原生 Space 激活与时间轴播放、44px 粗指针目标、axe-core 无障碍审计（桌面各状态 + 移动端空状态与示例），以及 `dist/index.html` 的 `file://` 自包含离线加载检查。
+若本机已有 Chromium，可通过环境变量 `CHROMIUM_PATH` 指定可执行文件路径。测试覆盖：空状态与示例载入、skip link 与页面缩放、Lucide 图标可访问名、Radix Tooltip 延迟与相邻即时切换、Floating UI 导出菜单（键盘与视口防溢出 + 实际下载）、检查器编辑与锁定撤销、dnd-kit 字序键盘排序、帮助弹窗焦点循环与恢复、浏览器快速修正预览（逐行列表 + Recharts 图表 + 应用/撤销）、三行 HUD 几何断言（桌面、检查器打开、移动端均不遮挡其他元素）、宽屏工具栏罗马音按钮内容完整且不重叠、播放时时间码/进度条/HUD 逐字进度的实时更新、390/320 窄屏无页面溢出、减弱动效、Radix Slider 与切换、原生 Space 激活与时间轴播放、44px 粗指针目标、axe-core 无障碍审计（桌面各状态 + 移动端空状态与示例），以及 `dist/index.html` 的 `file://` 自包含离线加载检查。
 
 ## 常用快捷键
 
@@ -156,7 +156,7 @@ npm run test:ui                   # 会先执行 npm run build，再运行 Playw
 │   │   ├── Player.tsx / Topbar.tsx / TimelineToolbar.tsx / EmptyState.tsx
 │   │   ├── CorrectionShiftChart.tsx # Recharts 图表
 │   │   └── AppToaster.tsx / DropOverlay.tsx
-│   ├── styles/                 # tokens.css（Mono + Signal Desk）、app.css、timeline.css
+│   ├── styles/                 # tokens.css（纯灰度 + 黑白主色/强调色）、app.css、timeline.css
 │   └── stories/                # Storybook stories
 ├── .storybook/                 # Storybook 配置（主题切换、Tooltip Provider）
 ├── js/                         # 零依赖引擎模块（IIFE，打包进单文件）
@@ -168,7 +168,7 @@ npm run test:ui                   # 会先执行 npm run build，再运行 Playw
 │   └── timeline.js             # 时间轴 Canvas + DOM 渲染与拖拽交互
 ├── design/
 │   ├── penpot/                 # Penpot 原型、DTCG 令牌与生成脚本
-│   └── screens/                # 灰度先行与彩色定稿截图
+│   └── screens/                # 纯灰度校验与黑白主色定稿截图
 ├── tools/hq-align/
 │   ├── server.py               # FastAPI 本地桥接服务（托管 dist/）
 │   ├── engine.py               # 高精度对齐引擎

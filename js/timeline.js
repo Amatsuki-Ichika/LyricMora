@@ -1158,6 +1158,7 @@
     }
 
     drawWaveform(ctx, w, top, h, scroll, zoom, data, rate, pal) {
+      if (w <= 0) return;
       var center = top + h / 2;
       var amp = Math.min(h / 2 - 8, 220);
       if (amp < 4) amp = 4;
@@ -1166,20 +1167,32 @@
       grad.addColorStop(0.5, pal.accent(0.17));
       grad.addColorStop(1, pal.accent(0.085));
       ctx.fillStyle = grad;
+      if (!this._waveHeights || this._waveHeights.length < w) {
+        this._waveHeights = new Float32Array(Math.max(w, 256));
+      }
+      var heights = this._waveHeights;
+      var dataLen = data.length;
       for (var x = 0; x < w; x++) {
         var ta = (scroll + x) / zoom;
         var tb = (scroll + x + 1) / zoom;
         var i0 = Math.floor(ta * rate);
         var i1 = Math.max(i0 + 1, Math.ceil(tb * rate));
         var m = 0;
-        if (i1 > 0 && i0 < data.length) {
-          var from = Math.max(0, i0);
-          var to = Math.min(data.length, i1);
+        if (i1 > 0 && i0 < dataLen) {
+          var from = i0 > 0 ? i0 : 0;
+          var to = i1 < dataLen ? i1 : dataLen;
           for (var i = from; i < to; i++) if (data[i] > m) m = data[i];
         }
-        var hh = Math.max(0.6, m * amp);
-        ctx.fillRect(x, center - hh, 1, hh * 2);
+        heights[x] = Math.max(0.6, m * amp);
       }
+      // One filled envelope path instead of w separate fillRect calls keeps scrolling smooth.
+      ctx.beginPath();
+      ctx.moveTo(0.5, center - heights[0]);
+      for (var xa = 1; xa < w; xa++) ctx.lineTo(xa + 0.5, center - heights[xa]);
+      ctx.lineTo(w - 0.5, center + heights[w - 1]);
+      for (var xb = w - 2; xb >= 0; xb--) ctx.lineTo(xb + 0.5, center + heights[xb]);
+      ctx.closePath();
+      ctx.fill();
       ctx.strokeStyle = pal.accent(0.17);
       ctx.beginPath();
       ctx.moveTo(0, center + 0.5);
@@ -1325,7 +1338,7 @@
   }
 
   /* Palette is resolved from semantic CSS variables so the mono design pass
-     and the Signal Desk palette produce matching canvas rendering. */
+     and the active Signal Desk palette produce matching canvas rendering. */
   var _paletteCache = { key: "", pal: null };
   function readRgb(cs, name) {
     var raw = String(cs.getPropertyValue(name) || "").trim();
@@ -1340,9 +1353,11 @@
     return null;
   }
   function getPalette() {
-    var cs = getComputedStyle(document.documentElement);
-    var key = ["--accent", "--amber", "--bg", "--bg-elev", "--text"].map(function (n) { return cs.getPropertyValue(n).trim(); }).join("|");
+    // Cache by theme attribute instead of calling getComputedStyle on every frame.
+    var root = document.documentElement;
+    var key = root.getAttribute("data-theme") || "";
     if (_paletteCache.key === key && _paletteCache.pal) return _paletteCache.pal;
+    var cs = getComputedStyle(root);
     var rgb = {};
     ["--accent", "--amber", "--bg", "--bg-elev", "--text"].forEach(function (n) { rgb[n] = readRgb(cs, n); });
     function make(name) {
