@@ -26,7 +26,7 @@ test.describe("Single-file offline build", () => {
 
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
     await expect(page.locator("#empty-state")).toBeVisible();
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(10, 18, 21)");
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(11, 11, 12)");
     await page.locator("#empty-demo").click();
     await expect(page.locator(".word")).toHaveCount(40);
     await expect(page.locator("#lyrics-hud")).toBeVisible();

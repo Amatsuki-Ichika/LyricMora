@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useApp } from "@/store";
+import { getState, subscribe, useApp } from "@/store";
 import { getLegacy } from "@/legacy/legacy";
 import type { Line, Project, Word } from "@/lib/types";
 import { clamp, lineStart, lineText, needsLyricSpace } from "@/lib/format";
@@ -25,10 +25,58 @@ function prepareLines(project: Project): HuidLine[] {
   return lines.map((entry, index) => ({ ...entry, index }));
 }
 
+/** Cheap per-tick selector: returns the active line id, or "" when no line has text. */
+function activeHudLineId(project: Project, playhead: number): string {
+  let activeId = "";
+  let activeStart = -Infinity;
+  let firstId = "";
+  let firstStart = Infinity;
+  for (const line of project.lines || []) {
+    let hasText = false;
+    let start = Infinity;
+    for (const w of line.words || []) {
+      if (String(w.text || "").trim()) hasText = true;
+      if (w.start < start) start = w.start;
+    }
+    if (!hasText) continue;
+    if (start < firstStart) {
+      firstStart = start;
+      firstId = line.id;
+    }
+    if (start <= playhead + 0.001 && start >= activeStart) {
+      activeStart = start;
+      activeId = line.id;
+    }
+  }
+  return activeId || firstId;
+}
+
+/** Imperative per-frame sync (word progress, footer bar and percentage) so playback never re-renders the HUD tree. */
+function syncHudPlayhead(root: HTMLElement | null, playhead: number): void {
+  if (!root) return;
+  const words = root.querySelectorAll<HTMLElement>("[data-hud-word]");
+  for (const el of words) {
+    const start = Number(el.dataset.start) || 0;
+    const end = Number(el.dataset.end) || 0;
+    const dur = end - start;
+    const p = dur > 0 ? clamp((playhead - start) / dur, 0, 1) : playhead >= start ? 1 : 0;
+    el.style.setProperty("--p", p.toFixed(3));
+  }
+  const bar = root.querySelector<HTMLElement>("[data-hud-progress]");
+  if (!bar) return;
+  const s = Number(bar.dataset.start) || 0;
+  const e = Number(bar.dataset.end) || 0;
+  const pct = e > s ? clamp((playhead - s) / (e - s), 0, 1) : playhead >= s ? 1 : 0;
+  bar.style.transform = `scaleX(${pct.toFixed(4)})`;
+  const pctLabel = root.querySelector<HTMLElement>("[data-hud-pct]");
+  if (pctLabel) pctLabel.textContent = Math.round(pct * 100) + "%";
+}
+
 export interface LyricsHudViewProps {
   project: Project;
   playhead: number;
   romaji?: boolean;
+  sectionRef?: React.Ref<HTMLElement>;
 }
 
 /**
@@ -36,7 +84,7 @@ export interface LyricsHudViewProps {
  * Rendered in normal document flow above the timeline so it never covers
  * the toolbar, word blocks, inspector or player.
  */
-export function LyricsHudView({ project, playhead, romaji = false }: LyricsHudViewProps) {
+export function LyricsHudView({ project, playhead, romaji = false, sectionRef }: LyricsHudViewProps) {
   const reduce = useReducedMotion();
   const lines = useMemo(() => prepareLines(project), [project]);
 
@@ -66,7 +114,13 @@ export function LyricsHudView({ project, playhead, romaji = false }: LyricsHudVi
         const dur = w.end - w.start;
         const p = dur > 0 ? clamp((playhead - w.start) / dur, 0, 1) : playhead >= w.start ? 1 : 0;
         const wordSpan = (
-          <span className="lh-word hud-word-active" style={{ "--p": p.toFixed(3) } as React.CSSProperties}>
+          <span
+            className="lh-word hud-word-active"
+            data-hud-word="1"
+            data-start={w.start}
+            data-end={w.end}
+            style={{ "--p": p.toFixed(3) } as React.CSSProperties}
+          >
             {w.text}
           </span>
         );
@@ -134,6 +188,7 @@ export function LyricsHudView({ project, playhead, romaji = false }: LyricsHudVi
 
   return (
     <section
+      ref={sectionRef}
       id="lyrics-hud"
       role="region"
       aria-label="歌词预览（三行）"
@@ -147,11 +202,14 @@ export function LyricsHudView({ project, playhead, romaji = false }: LyricsHudVi
         <span className="max-w-[44%] truncate text-[12px] text-faint">{label}</span>
         <div className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/10">
           <div
+            data-hud-progress="1"
+            data-start={s}
+            data-end={e}
             className="h-full w-full origin-left rounded-full bg-accent"
             style={{ transform: `scaleX(${clamp(pct, 0, 1).toFixed(4)})` }}
           />
         </div>
-        <span className="w-10 flex-none text-right font-mono text-[12px] tabular-nums text-faint">
+        <span data-hud-pct="1" className="w-10 flex-none text-right font-mono text-[12px] tabular-nums text-faint">
           {Math.round(pct * 100)}%
         </span>
       </div>
@@ -163,7 +221,23 @@ export function LyricsHud() {
   const showLyrics = useApp((s) => s.showLyrics);
   const romaji = useApp((s) => s.romaji);
   const project = useApp((s) => s.project);
-  const playhead = useApp((s) => s.playhead);
-  if (!showLyrics) return null;
-  return <LyricsHudView project={project} playhead={playhead} romaji={romaji} />;
+  // Only re-render when the active line changes; per-frame progress is synced imperatively.
+  const activeLineId = useApp((s) => activeHudLineId(s.project, s.playhead));
+  const ref = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const sync = () => syncHudPlayhead(ref.current, getState().playhead);
+    sync();
+    return subscribe(sync);
+  }, [project, romaji, showLyrics, activeLineId]);
+
+  if (!showLyrics || !activeLineId) return null;
+  return (
+    <LyricsHudView
+      sectionRef={ref}
+      project={project}
+      playhead={getState().playhead}
+      romaji={romaji}
+    />
+  );
 }

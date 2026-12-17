@@ -36,6 +36,9 @@ test.describe("Accessibility audit (axe-core)", () => {
 
     await page.locator(".word").first().click();
     await expect(page.locator("#inspector")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Number(getComputedStyle(document.getElementById("inspector")).opacity)))
+      .toBeGreaterThan(0.99);
     expect(await runAxe(page)).toEqual([]);
 
     await page.locator("#btn-help").click();

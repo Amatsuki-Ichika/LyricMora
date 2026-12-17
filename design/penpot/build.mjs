@@ -2,8 +2,9 @@
  * LyricFlow · Penpot prototype generator
  * Uses the official @penpot/library to build a multi-page .penpot file that can
  * be imported into Penpot (File → Open/Import). Boards are produced in the
- * grayscale-first stage (mono), then the same layouts are recoloured with the
- * Signal Desk palette, plus a token sheet.
+ * pure grayscale stage (mono), then the same layouts use the monochrome-first
+ * Signal Desk palette (neutral black/white base + sparse amber/red/steel-blue
+ * accents), plus a token sheet.
  *
  * Run: npm run design:penpot
  */
@@ -15,28 +16,28 @@ const OUT_DIR = path.resolve(import.meta.dirname);
 
 const COLOR = {
   key: "Signal Desk",
-  bg: "#0a1215",
-  bgElev: "#0e181c",
-  toolbar: "#0c161a",
-  panel: "#121f24",
-  panel2: "#17282e",
-  border: "#22353c",
-  borderStrong: "#3d5660",
-  borderControl: "#54737d",
-  rangeTrack: "#263840",
-  text: "#edf2ef",
-  textStrong: "#f7fbf8",
-  textSoft: "#ced9d7",
-  muted: "#aabbb9",
-  faint: "#819593",
-  accent: "#2ec4b6",
-  accentPressed: "#23a99c",
-  onAccent: "#05201d",
-  amber: "#f2a65a",
-  danger: "#ef7075",
-  success: "#63cf91",
-  accentSoftA: 0.12,
-  accentBorderA: 0.38,
+  bg: "#0b0b0c",
+  bgElev: "#111112",
+  toolbar: "#0e0e0f",
+  panel: "#171718",
+  panel2: "#202022",
+  border: "#2b2b2e",
+  borderStrong: "#4a4a4e",
+  borderControl: "#6e6e73",
+  rangeTrack: "#2d2d30",
+  text: "#ececec",
+  textStrong: "#fafafa",
+  textSoft: "#d0d0d0",
+  muted: "#b3b3b3",
+  faint: "#8d8d91",
+  accent: "#f2f2f2",
+  accentPressed: "#d9d9d9",
+  onAccent: "#0b0b0c",
+  amber: "#e8aa5f",
+  danger: "#e66d76",
+  success: "#9cbfef",
+  accentSoftA: 0.1,
+  accentBorderA: 0.4,
   amberSoftA: 0.12,
   dangerSoftA: 0.12,
   successSoftA: 0.12,
@@ -91,10 +92,10 @@ const TOKEN_ROWS = [
   ["textStrong", "强调文字", "textStrong"],
   ["muted", "辅助文字", "muted"],
   ["faint", "元数据", "faint"],
-  ["accent", "信号色", "accent"],
-  ["amber", "播放 / 提醒", "amber"],
-  ["danger", "危险", "danger"],
-  ["success", "成功", "success"]
+  ["accent", "主强调 · 纸白", "accent"],
+  ["amber", "播放 / 提醒 · 琥珀", "amber"],
+  ["danger", "危险 · 珊瑚红", "danger"],
+  ["success", "就绪 · 钢蓝", "success"]
 ];
 
 const CJK_RE = /[　-鿿＀-￯]/;
@@ -676,7 +677,7 @@ function drawEditorBoard(P, opts = {}) {
     pill(ix + 16, 328, 150, 28, "锁定本行", P, { bg: P.panel2, stroke: P.border, fg: P.textSoft, r: 6, size: 12.5 });
     pill(ix + 174, 328, 150, 28, "修正本行", P, { bg: P.panel2, stroke: P.border, fg: P.textSoft, r: 6, size: 12.5 });
     pill(ix + 16, 362, 150, 28, "编辑文本…", P, { bg: P.panel2, stroke: P.border, fg: P.textSoft, r: 6, size: 12.5 });
-    pill(ix + 174, 362, 150, 28, "删除本行", P, { bg: P.danger, stroke: P.danger, opacity: 1, fg: "#ffffff", r: 6, size: 12.5 });
+    pill(ix + 174, 362, 150, 28, "删除本行", P, { bg: P.danger, stroke: P.danger, opacity: 1, fg: "#0b0b0c", r: 6, size: 12.5 });
     // sortable word list
     text(ix + 16, 408, 80, 18, "字序", 12, P.muted, { weight: 600 });
     text(ix + 150, 409, 176, 18, "拖动调整顺序，时间槽依次重排", 11.5, P.faint);
@@ -713,7 +714,7 @@ function drawPreviewBoard(P, opts = {}) {
   drawTimeline(P, 0, 250, 1440, 582, { playing: true });
   drawPlayer(P, { playing: true });
   // dim overlay + modal
-  rect(0, 0, 1440, 900, "#040a0c", { opacity: 0.72, name: "Scrim" });
+  rect(0, 0, 1440, 900, "#000000", { opacity: 0.72, name: "Scrim" });
   const mx = 300;
   const my = 84;
   const mw = 840;
@@ -824,7 +825,7 @@ function drawTokensBoard(P) {
   addBoard("Design Tokens · 灰度与 Signal Desk", 0, 0, 1440, 1000, P.bg);
   rect(0, 0, 1440, 1000, P.bg);
   text(48, 32, 700, 36, "LyricFlow · Design Tokens", 24, P.textStrong, { weight: 700 });
-  text(48, 72, 800, 22, "Stage 1 灰度先行（Mono）→ Stage 2 Signal Desk 定稿配色；组件不直接写孤立色值。", 13.5, P.muted);
+  text(48, 72, 800, 22, "Stage 1 纯灰度（Mono）→ Stage 2 黑白主色 + 强调色（Signal Desk）；组件不直接写孤立色值。", 13.5, P.muted);
 
   const columns = [
     { key: "Mono", palette: MONO, x: 48 },
@@ -891,14 +892,14 @@ function buildTokensJson() {
       {
         name: "灰度先行 Mono",
         group: "Theme",
-        description: "Stage 1 wireframe / hierarchy pass",
+        description: "Stage 1 pure grayscale hierarchy pass",
         isSource: false,
         selectedTokenSets: { Mono: "enabled", "Signal Desk": "disabled" }
       },
       {
         name: "Signal Desk",
         group: "Theme",
-        description: "Stage 2 colour pass on the same structure",
+        description: "Stage 2 monochrome-first palette: neutral black/white base with sparse amber/red/steel-blue accents",
         isSource: true,
         selectedTokenSets: { Mono: "disabled", "Signal Desk": "enabled" }
       }
@@ -942,7 +943,7 @@ drawPreviewBoard(MONO, { chart: true, x: 0, y: 1960 });
 drawMobileBoard(MONO, { x: 1520, y: 1960 });
 ctx.closePage();
 
-ctx.addPage({ name: "02 彩色定稿 Signal Desk" });
+ctx.addPage({ name: "02 定稿配色 Signal Desk" });
 drawEmptyBoard(COLOR);
 drawEditorBoard(COLOR, { x: 1520, y: 0 });
 drawEditorBoard(COLOR, { inspector: true, x: 0, y: 980 });

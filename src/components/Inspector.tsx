@@ -167,7 +167,7 @@ export function Inspector() {
       const c = Number(word.conf);
       return {
         text: (c < 0.5 ? "待确认 " : "置信度 ") + Math.round(c * 100) + "%",
-        cls: c < 0.5 ? "text-amber" : c < 0.7 ? "text-[#e4bd82]" : "text-success"
+        cls: c < 0.7 ? "text-amber" : "text-success"
       };
     }
     return { text: "未智能修正", cls: "text-muted" };

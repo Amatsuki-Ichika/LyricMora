@@ -52,7 +52,9 @@ function SortableRow({
       >
         <GripVertical className="size-3.5" aria-hidden="true" />
       </button>
-      <span className="w-4 flex-none text-right font-mono text-[11px] tabular-nums text-faint">{index + 1}</span>
+      <span className={cn("w-4 flex-none text-right font-mono text-[11px] tabular-nums", selected ? "text-muted" : "text-faint")}>
+        {index + 1}
+      </span>
       <button
         type="button"
         className="min-w-0 flex-1 truncate text-left font-medium text-text-soft outline-none hover:text-text-strong focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -61,7 +63,9 @@ function SortableRow({
       >
         {word.text || "（空）"}
       </button>
-      <span className="flex-none font-mono text-[11px] tabular-nums text-faint">{word.start.toFixed(2)}s</span>
+      <span className={cn("flex-none font-mono text-[11px] tabular-nums", selected ? "text-muted" : "text-faint")}>
+        {word.start.toFixed(2)}s
+      </span>
     </li>
   );
 }

@@ -45,12 +45,15 @@
   touch-action: none;
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
-.word:hover {
+#timeline:not(.is-scrolling) .word:hover {
   border-color: color-mix(in srgb, var(--accent) 52%, transparent);
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   z-index: 12;
 }
 .word.dragging { cursor: grabbing; z-index: 30; transition: none; }
+/* Scrolling should never pay for hover transitions or hover repaints. */
+#timeline.is-scrolling .word,
+#timeline.is-scrolling .line-chip { transition: none; }
 
 .word.micro {
   padding: 0 1px;
@@ -108,7 +111,7 @@
   pointer-events: none;
   white-space: nowrap;
 }
-.word:hover .wdur, .word.selected .wdur { opacity: 1; }
+#timeline:not(.is-scrolling) .word:hover .wdur, .word.selected .wdur { opacity: 1; }
 .word .wromaji {
   display: none;
   margin-top: 1px;
@@ -213,7 +216,7 @@
 .w-handle.l::after { left: 2px; }
 .w-handle.r { right: 0; }
 .w-handle.r::after { right: 2px; }
-.word:hover .w-handle, .word.selected .w-handle { opacity: 1; }
+#timeline:not(.is-scrolling) .word:hover .w-handle, .word.selected .w-handle { opacity: 1; }
 .word.selected .w-handle::after { background: var(--accent); }
 
 /* Line chips & dividers */
@@ -237,7 +240,7 @@
   z-index: 8;
   transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
 }
-.line-chip:hover { border-color: var(--border-control); background: var(--panel-2); color: var(--text-strong); z-index: 15; }
+#timeline:not(.is-scrolling) .line-chip:hover { border-color: var(--border-control); background: var(--panel-2); color: var(--text-strong); z-index: 15; }
 .line-chip.playing { border-color: var(--accent-border); color: var(--text-strong); background: var(--accent-soft); }
 .line-chip.selected { border-color: var(--border-control); background: var(--panel-2); color: var(--text-strong); }
 .line-chip .ln {
@@ -267,7 +270,7 @@
   transition: opacity 0.12s ease;
   margin-left: -1px;
 }
-.line-chip:hover .lplay { opacity: 0.65; }
+#timeline:not(.is-scrolling) .line-chip:hover .lplay { opacity: 0.65; }
 
 .line-divider {
   position: absolute;
@@ -280,7 +283,7 @@
   z-index: 5;
 }
 .line-divider::before { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; width: 9px; }
-.line-divider:hover { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+#timeline:not(.is-scrolling) .line-divider:hover { background: color-mix(in srgb, var(--accent) 50%, transparent); }
 .line-divider.selected { background: color-mix(in srgb, var(--text) 25%, transparent); }
 
 /* Playhead & scan indicators */
