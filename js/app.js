@@ -53,6 +53,9 @@
   var reviewList = [];
   var modalReturnFocus = null;
   var modalSeq = 0;
+  var modalCloseTimer = 0;
+  var menuCloseTimer = 0;
+  var ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   var hqBase = ((location.protocol === "http:" || location.protocol === "https:") && location.port === "8765")
     ? ""
     : "http://127.0.0.1:8765";
@@ -75,6 +78,15 @@
 
   function paintRange(input) {
     if (input && window.LyricUI && window.LyricUI.paintRange) window.LyricUI.paintRange(input);
+  }
+
+  function makeCloseBtn() {
+    var btn = document.createElement("button");
+    btn.className = "icon-btn small";
+    btn.title = "关闭";
+    btn.setAttribute("aria-label", "关闭");
+    btn.innerHTML = ICON_CLOSE;
+    return btn;
   }
 
   function uid(prefix) {
@@ -483,6 +495,8 @@
     var ratio = pd > 0 ? clamp(time / pd, 0, 1) : 0;
     els.progressFill.style.width = (ratio * 100).toFixed(3) + "%";
     els.progressKnob.style.left = (ratio * 100).toFixed(3) + "%";
+    els.progress.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+    els.progress.setAttribute("aria-valuetext", formatClock(time) + " / " + formatClock(pd));
     els.timeCurrent.textContent = formatClock(time);
     els.timeTotal.textContent = pd > 0 ? formatClock(pd) : "00:00.00";
   }
@@ -1293,10 +1307,10 @@
     var modal = el("div", "modal corr-modal");
     var head = el("div", "modal-head");
     var titles = el("div");
-    titles.appendChild(el("h3", null, useLine ? "智能修正第 " + lineNumber(line) + " 行" : "智能修正逐字时间"));
+    titles.appendChild(el("h2", null, useLine ? "智能修正第 " + lineNumber(line) + " 行" : "智能修正逐字时间"));
     titles.appendChild(el("div", "sub", "按人声起音校准每个字的起点，保持你已校准的部分"));
     head.appendChild(titles);
-    var closeBtn = el("button", "icon-btn small", "×");
+    var closeBtn = makeCloseBtn();
     closeBtn.title = "关闭";
     closeBtn.addEventListener("click", closeModal);
     head.appendChild(closeBtn);
@@ -1550,7 +1564,7 @@
 
     function setProgress(p, text) {
       var v = clamp(Number(p) || 0, 0, 1);
-      fill.style.width = Math.round(v * 100) + "%";
+      fill.style.transform = "scaleX(" + v.toFixed(3) + ")";
       pct.textContent = Math.round(v * 100) + "%";
       if (text) stageText.textContent = text;
     }
@@ -1656,10 +1670,10 @@
     byLine.forEach(function (list) { changedWords += list.length; });
     repeatByLine.forEach(function (rep) { changedWords += rep.words.length; });
     var rowCount = byLine.size + repeatByLine.size;
-    titles.appendChild(el("h3", null, "修正预览"));
+    titles.appendChild(el("h2", null, "修正预览"));
     titles.appendChild(el("div", "sub", "建议改动 " + changedWords + " 字 · " + rowCount + " 行；勾选要应用的行"));
     head.appendChild(titles);
-    var closeBtn = el("button", "icon-btn small", "×");
+    var closeBtn = makeCloseBtn();
     closeBtn.title = "关闭";
     closeBtn.addEventListener("click", closeModal);
     head.appendChild(closeBtn);
@@ -1923,7 +1937,7 @@
 
     function setProgress(p, text) {
       var v = clamp(Number(p) || 0, 0, 1);
-      fill.style.width = Math.round(v * 100) + "%";
+      fill.style.transform = "scaleX(" + v.toFixed(3) + ")";
       pct.textContent = Math.round(v * 100) + "%";
       if (text) stageText.textContent = text;
     }
@@ -2246,10 +2260,10 @@
     var modal = el("div", "modal");
     var head = el("div", "modal-head");
     var titles = el("div");
-    titles.appendChild(el("h3", null, "编辑第 " + num + " 行"));
+    titles.appendChild(el("h2", null, "编辑第 " + num + " 行"));
     titles.appendChild(el("div", "sub", "用空格分隔每个字/词；增删文字时会优先保留已有时长"));
     head.appendChild(titles);
-    var closeBtn = el("button", "icon-btn small", "×");
+    var closeBtn = makeCloseBtn();
     closeBtn.title = "关闭";
     closeBtn.addEventListener("click", closeModal);
     head.appendChild(closeBtn);
@@ -2300,10 +2314,12 @@
   }
 
   function showModal(modal) {
+    if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = 0; }
     closeModal(true);
+    els.modalRoot.classList.remove("closing");
     modalReturnFocus = document.activeElement;
     modalSeq += 1;
-    var title = modal.querySelector("h3");
+    var title = modal.querySelector("h2");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     modal.tabIndex = -1;
@@ -2316,6 +2332,10 @@
     document.body.classList.add("modal-open");
     requestAnimationFrame(function () {
       if (els.modalRoot.contains(modal)) {
+        var scrollBody = modal.querySelector(".modal-body");
+        if (scrollBody && scrollBody.scrollHeight > scrollBody.clientHeight + 1 && !scrollBody.hasAttribute("tabindex")) {
+          scrollBody.setAttribute("tabindex", "0");
+        }
         try { modal.focus({ preventScroll: true }); } catch (e) { modal.focus(); }
       }
     });
@@ -2323,10 +2343,22 @@
 
   function closeModal(silent) {
     if (corrRunning) corrCancel = true;
-    var wasOpen = els.modalRoot.classList.contains("show");
-    els.modalRoot.classList.remove("show");
-    els.modalRoot.textContent = "";
+    var root = els.modalRoot;
+    var wasOpen = root.classList.contains("show");
+    if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = 0; }
+    root.classList.remove("show");
     document.body.classList.remove("modal-open");
+    if (wasOpen && !silent) {
+      root.classList.add("closing");
+      modalCloseTimer = setTimeout(function () {
+        modalCloseTimer = 0;
+        root.classList.remove("closing");
+        root.textContent = "";
+      }, 170);
+    } else {
+      root.classList.remove("closing");
+      root.textContent = "";
+    }
     if (wasOpen && !silent && modalReturnFocus && modalReturnFocus.focus) {
       try { modalReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ }
     }
@@ -2337,10 +2369,10 @@
     var modal = el("div", "modal");
     var head = el("div", "modal-head");
     var titles = el("div");
-    titles.appendChild(el("h3", null, "快捷键与操作"));
+    titles.appendChild(el("h2", null, "快捷键与操作"));
     titles.appendChild(el("div", "sub", "LyricFlow · 连续时间轴逐字歌词工作台"));
     head.appendChild(titles);
-    var closeBtn = el("button", "icon-btn small", "×");
+    var closeBtn = makeCloseBtn();
     closeBtn.addEventListener("click", closeModal);
     head.appendChild(closeBtn);
 
@@ -2349,7 +2381,7 @@
 
     function col(title, rows) {
       var div = el("div", "help-col");
-      div.appendChild(el("h4", null, title));
+      div.appendChild(el("h3", null, title));
       rows.forEach(function (r) {
         var row = el("div", "help-row");
         row.appendChild(el("span", null, r[0]));
@@ -2783,7 +2815,7 @@
       "btn-romaji", "btn-lyrics", "btn-correct", "btn-review", "review-count",
       "btn-detect", "btn-grid", "bpm-input",
       "audio-input", "lyrics-input",
-      "empty-state", "empty-load-audio", "empty-load-lyrics", "empty-demo", "drop-overlay",
+      "empty-state", "empty-load-audio", "empty-load-lyrics", "empty-demo", "empty-help", "drop-overlay",
       "inspector", "insp-close", "insp-word", "insp-line", "insp-line-no",
       "insp-word-index", "insp-text", "insp-start", "insp-end", "insp-dur",
       "btn-split-word", "btn-insert-word-before", "btn-insert-word-after",
@@ -2807,6 +2839,7 @@
     els.emptyLoadAudio.addEventListener("click", function () { els.audioInput.click(); });
     els.emptyLoadLyrics.addEventListener("click", function () { els.lyricsInput.click(); });
     els.emptyDemo.addEventListener("click", loadDemo);
+    if (els.emptyHelp) els.emptyHelp.addEventListener("click", openHelp);
     els.btnAddLine.addEventListener("click", addLineAtPlayhead);
     els.btnUndo.addEventListener("click", undo);
     els.btnRedo.addEventListener("click", redo);
@@ -2929,10 +2962,24 @@
       if (e.target === els.modalRoot) closeModal();
     });
 
+    // Timeline gestures prevent default on pointerdown, so release focus from
+    // toolbar/form controls explicitly; Space and shortcuts then act on the timeline.
+    var timelineEl = document.getElementById("timeline");
+    if (timelineEl) {
+      timelineEl.addEventListener("pointerdown", function () {
+        var active = document.activeElement;
+        if (active && active !== document.body && active.blur && active.matches &&
+            !(active.closest && active.closest("#timeline")) &&
+            active.matches("button, a[href], input, select, textarea, summary")) {
+          active.blur();
+        }
+      }, true);
+    }
+
     // 导出菜单
     els.btnExport.addEventListener("click", function (e) {
       e.stopPropagation();
-      if (els.exportMenu.classList.contains("hidden")) openExportMenu(false);
+      if (els.exportMenu.classList.contains("hidden") || els.exportMenu.classList.contains("closing")) openExportMenu(false);
       else closeExportMenu();
     });
     els.btnExport.addEventListener("keydown", function (e) {
@@ -2964,7 +3011,7 @@
       if (!els.exportWrap.contains(e.target)) closeExportMenu();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !els.exportMenu.classList.contains("hidden")) closeExportMenu(true);
+      if (e.key === "Escape" && !els.exportMenu.classList.contains("hidden") && !els.exportMenu.classList.contains("closing")) closeExportMenu(true);
     });
 
     els.btnClear.addEventListener("click", clearProject);
@@ -2997,7 +3044,9 @@
   }
 
   function openExportMenu(focusFirst) {
-    els.exportMenu.classList.remove("hidden");
+    if (menuCloseTimer) { clearTimeout(menuCloseTimer); menuCloseTimer = 0; }
+    els.exportMenu.classList.remove("hidden", "closing");
+    els.exportMenu.classList.toggle("instant", !!focusFirst);
     els.btnExport.setAttribute("aria-expanded", "true");
     if (focusFirst) {
       var first = exportMenuItems()[0];
@@ -3006,10 +3055,17 @@
   }
 
   function closeExportMenu(returnFocus) {
-    var wasOpen = !els.exportMenu.classList.contains("hidden");
-    els.exportMenu.classList.add("hidden");
+    var wasOpen = !els.exportMenu.classList.contains("hidden") && !els.exportMenu.classList.contains("closing");
+    if (!wasOpen) return;
     els.btnExport.setAttribute("aria-expanded", "false");
-    if (returnFocus && wasOpen) els.btnExport.focus();
+    if (returnFocus) els.btnExport.focus();
+    els.exportMenu.classList.add("closing");
+    if (menuCloseTimer) clearTimeout(menuCloseTimer);
+    menuCloseTimer = setTimeout(function () {
+      menuCloseTimer = 0;
+      els.exportMenu.classList.add("hidden");
+      els.exportMenu.classList.remove("closing", "instant");
+    }, 130);
   }
 
   function seekFromProgress(e) {
@@ -3168,6 +3224,10 @@
           }
           return;
         }
+        return;
+      }
+      if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest &&
+          e.target.closest("button, a[href], summary, [role='button']")) {
         return;
       }
       if (isTypingTarget(e.target)) return;

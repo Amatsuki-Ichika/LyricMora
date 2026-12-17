@@ -6,13 +6,13 @@
 
 ### Changed
 
-- 前端视觉与交互重整：更新为“夜间母带工作台”设计令牌（深靛蓝基底、暖纸白正文、长春花蓝信号色、琥珀磁带提示，Bahnschrift/Cascadia Mono 字体栈），提高弱化文本对比度与关键字号。
-- 顶栏与时间轴工具栏改为分组控制簇，降低边框噪音；新增“修正”按钮的本地引擎在线/离线状态点。
-- 新增自研零依赖界面基础件 `js/ui.js`：视口内定位的自定义 tooltip（不会被容器裁切）、动态 `title` 迁移与可访问标签、滑块进度填充。
-- 导出菜单支持方向键/Home/End/Esc 键盘导航与焦点返回；修正菜单触发不再泄漏为全局时间轴快捷键。
-- 弹窗增加进入动效、`role="dialog"` / `aria-modal`、标题关联、Tab 焦点循环与关闭后焦点恢复；Toast 增加状态图标、弹性进入与倒计时进度条，弹窗打开时移到顶部避免遮挡。
-- 空状态、Timeline 画布（标尺、轨道、波形、节拍网格）、检查器、属性控件、播放器与悬浮歌词统一新配色与圆角/阴影层级；补充 `:focus-visible` 焦点环、`aria-pressed` 状态与 reduced-motion 降级。
-- 补充 Playwright 浏览器验收测试（`tests/smoke.spec.js`）、`package.json` 脚本与 GitHub Actions CI 配置。
+- **按四个设计 skill 审阅结果重做前端（Signal Desk / Operate 模式）**：深石油青中性面 + 纸白正文 + 信号青 `#2ec4b6` + 琥珀 `#f2a65a`；移除上一版的紫蓝强调色、展示字体 Bahnschrift、径向光晕、装饰性玻璃模糊、发光描边与过冲弹簧曲线。
+- 统一系统 UI 无衬线字体承担全部界面角色；等宽字体仅用于时间码/标尺/测量值并启用 `tabular-nums`。
+- 全部字符型按钮图标替换为 Lucide 内联 SVG（新增 `NOTICE.md` 许可声明）；动态弹窗关闭按钮同步替换。
+- 空状态按 onboarding 五要素重构：价值说明、格式清单、主次操作、视觉锚点与“查看快捷键与操作说明”入口。
+- 动效规范化：按钮按下 `scale(.97)` 120ms；tooltip 125ms 且首个延迟 380ms、相邻即显；菜单 180/120ms 按触发点缩放（键盘打开跳过动画）；弹窗 240/160ms 居中进出；Toast 260ms `ease` 右下角状态提示并在弹窗打开时避让；进度条改用 `transform: scaleX()`；hover 位移动画仅在精细指针启用；`prefers-reduced-motion` 保留颜色/透明度反馈。
+- 可访问性修复：新增“跳到时间轴”skip link；移除 `maximum-scale=1` 恢复页面缩放；`h1/h2/h3` 标题层级修复；按钮 `aria-label` 包含可见文本；进度条 `role="slider"` + 数值文本；可滚动弹窗正文可聚焦；修复全局快捷键抢占按钮原生 Enter/Space 的问题；点击时间轴释放工具栏按钮焦点；`pointer: coarse` 下触控目标 ≥ 44px。
+- 补充 `DESIGN.md`、`docs/UI_SKILLS.md`、`NOTICE.md`；Playwright 验收扩充到 14 项并加入 axe-core 无障碍审计（empty / demo / inspector / help / correction / mobile 零违规）。
 
 ## [0.1.0] - 2026-12-17
 

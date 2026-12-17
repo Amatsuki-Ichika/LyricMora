@@ -10,6 +10,7 @@
   var activeTarget = null;
   var showTimer = 0;
   var hideTimer = 0;
+  var lastTipHide = 0;
   var observer = null;
   var EXCLUDE = ".word, .line-chip, .line-divider, .line-preview, .corr-diff, .lh-line, .ui-tooltip";
 
@@ -27,8 +28,11 @@
       return;
     }
     el.setAttribute("data-tip", text);
-    if (!el.getAttribute("aria-label") || el.getAttribute("data-tip-aria") === "1") {
-      el.setAttribute("aria-label", text);
+    var labelable = el.matches && el.matches('button, a[href], input, select, textarea, [role="button"], [role="slider"], [tabindex]');
+    if (labelable && (!el.getAttribute("aria-label") || el.getAttribute("data-tip-aria") === "1")) {
+      var visible = String(el.textContent || "").replace(/\s+/g, " ").trim();
+      var label = visible && text.indexOf(visible) === -1 ? visible + "：" + text : text;
+      el.setAttribute("aria-label", label);
       el.setAttribute("data-tip-aria", "1");
     }
     if (el.hasAttribute("title")) el.removeAttribute("title");
@@ -83,7 +87,7 @@
     return tipEl;
   }
 
-  function placeTip(target) {
+  function placeTip(target, instant) {
     var text = target && target.getAttribute("data-tip");
     if (!text) {
       hideTip(true);
@@ -91,9 +95,11 @@
     }
     var el = ensureTip();
     el.textContent = text;
+    el.setAttribute("data-instant", instant ? "true" : "false");
     el.style.left = "-9999px";
     el.style.top = "0px";
     el.classList.add("show");
+    el.setAttribute("aria-hidden", "false");
 
     var w = el.offsetWidth;
     var h = el.offsetHeight;
@@ -115,13 +121,14 @@
     el.style.setProperty("--arrow-x", Math.round(Math.max(12, Math.min(w - 12, cx - left))) + "px");
   }
 
-  function scheduleShow(target, delay) {
+  function scheduleShow(target, delay, instant) {
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
     activeTarget = target;
+    var wait = instant ? 0 : delay;
     showTimer = setTimeout(function () {
-      if (activeTarget === target && target.isConnected) placeTip(target);
-    }, delay);
+      if (activeTarget === target && target.isConnected) placeTip(target, !!instant);
+    }, wait);
   }
 
   function hideTip(immediate) {
@@ -130,12 +137,16 @@
     if (!tipEl) return;
     if (immediate) {
       clearTimeout(hideTimer);
+      if (tipEl.classList.contains("show")) lastTipHide = Date.now();
       tipEl.classList.remove("show");
+      tipEl.setAttribute("aria-hidden", "true");
       return;
     }
     clearTimeout(hideTimer);
     hideTimer = setTimeout(function () {
+      if (tipEl.classList.contains("show")) lastTipHide = Date.now();
       tipEl.classList.remove("show");
+      tipEl.setAttribute("aria-hidden", "true");
     }, 60);
   }
 
@@ -144,7 +155,8 @@
       if (e.pointerType === "touch") return;
       var t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
       if (!t || t.disabled) return;
-      scheduleShow(t, 380);
+      var warm = (tipEl && tipEl.classList.contains("show")) || (Date.now() - lastTipHide < 450);
+      scheduleShow(t, 380, warm);
     });
     document.addEventListener("pointerout", function (e) {
       var t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
@@ -157,14 +169,14 @@
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       var t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
       if (!t || t.disabled) return;
-      scheduleShow(t, 0);
+      scheduleShow(t, 0, true);
     });
     document.addEventListener("focusout", function (e) {
       if (e.target && e.target.closest && e.target.closest("[data-tip]")) hideTip();
     });
     document.addEventListener("pointerdown", function () { hideTip(true); }, true);
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") hideTip(true);
+    document.addEventListener("keydown", function () {
+      hideTip(true);
     });
     window.addEventListener("scroll", function () { hideTip(true); }, true);
     window.addEventListener("resize", function () { hideTip(true); });
@@ -186,10 +198,28 @@
     document.querySelectorAll('input[type="range"]').forEach(paintRange);
   }
 
+  function bindSkipLink() {
+    var link = document.querySelector(".skip-link");
+    if (!link) return;
+    link.addEventListener("click", function (e) {
+      var target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      e.preventDefault();
+      target.focus({ preventScroll: true });
+      if (target.scrollIntoView) target.scrollIntoView({ block: "nearest" });
+      if (window.history && history.replaceState) history.replaceState(null, "", link.getAttribute("href"));
+    });
+  }
+
   function init() {
+    document.querySelectorAll("svg").forEach(function (icon) {
+      if (!icon.hasAttribute("aria-hidden")) icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("focusable", "false");
+    });
     absorbTree(document.body);
     startObserver();
     bindTooltips();
+    bindSkipLink();
     paintAllRanges();
   }
 

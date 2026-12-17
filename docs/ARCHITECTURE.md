@@ -49,7 +49,7 @@ project = {
 | `js/align.js` | `LyricAlign` | 浏览器端快速修正：中置声道提取、人声频段谱通量、音高持续性、起音峰候选打分；三档力度（soft/normal/strong）；尊重 `locked/manual` 锚点。 |
 | `js/audio.js` | `AudioEngine` | Web Audio 播放/跳转/循环、AnalyserNode 频谱数据、逐字节拍器调度；`bufferToWavFile()` 把音频转成 WAV 供本地高精度服务上传。 |
 | `js/timeline.js` | `Timeline` | 两层 Canvas（`fx-canvas` 频谱、`bg-canvas` 网格/波形）与 DOM 时间轴内容（`#content` 下的字块、行标签、分隔线、引导线）。负责缩放/滚动/拖拽/磁吸/拆字/行内编辑与播放头/扫描线/高亮进度更新。 |
-| `js/ui.js` | `LyricUI` | 零依赖界面基础件：将静态/动态 `title` 迁移为 `data-tip` 并补全无障碍标签；挂载单例 `.ui-tooltip` 到 `body`，按视口自动上下翻转与水平夹取；为 `input[type=range]` 写入 `--fill` 进度。 |
+| `js/ui.js` | `LyricUI` | 零依赖界面基础件：将静态/动态 `title` 迁移为 `data-tip` 并补全无障碍标签（标签包含可见文本）；挂载单例 `.ui-tooltip` 到 `body`，按视口自动上下翻转、水平夹取并设置 origin；首个 tooltip 延迟 380ms，相邻 tooltip 即时无动画；为 `input[type=range]` 写入 `--fill` 进度；绑定 skip link 焦点跳转。 |
 | `js/app.js` | 应用控制器 | 全局 `state`、撤销/重做快照栈、DOM 绑定、快捷键、检查器、弹窗（焦点循环/恢复）、导出菜单键盘导航、Toast、文件载入/拖放、会话保存/恢复、修正流程（浏览器/本地 HQ）与预览应用。 |
 
 ## 4. 时间轴与渲染
@@ -79,18 +79,23 @@ project = {
 5. `applyCorrectionPlan(result, opts)` 把选中的更新写回工程；重复行用 `rep.words` 重建该行字数组（保留原字 ID 用于匹配锚点，新增副本生成新 ID），随后 `pushHistory()`，可用 `Ctrl+Z` 整体撤销。
 6. `locked` 或 `manual` 字在服务端/浏览器端都作为锚点，起点与结束时间保持原值。
 
-## 7. 样式与设计系统
+## 7. 样式与设计系统（Signal Desk）
 
-- 所有设计令牌位于 `css/style.css` 顶部 `:root`：深靛蓝基底（`--bg` / `--bg-elev` / `--panel` / `--panel-2`）、暖纸白正文（`--text` / `--muted` / `--faint`）、长春花蓝信号色（`--accent`）、琥珀播放头（`--amber`）与危险/成功语义色；圆角、阴影、`--ease-out` / `--ease-spring` / `--ease-snap` 缓动曲线与三套字体栈（`--display` Bahnschrift、`--sans` 系统界面字体、`--mono` Cascadia Mono）。
-- 顶栏与时间轴工具栏使用 `.top-action-group` / `.tool-cluster` 分组控制簇；`#btn-correct` 上的 `#hq-dot` 以 `.hq-online` / `.hq-offline` 表示本地引擎连接状态。
-- 断点：1180px（收紧工程区与缩放）、1000px（检查器浮层，宽度 `min(340px, 92vw)`）、820px（顶栏与工具栏仅图标）、680px（工具栏可横向滚动）、620px（播放器与空状态精简）。
-- 动效：菜单 `menuIn`、弹窗 `modalIn`/`veilIn`、Toast 弹性进入与进度条 `toastProgress`、Tooltip 缩放淡入；统一在 `@media (prefers-reduced-motion: reduce)` 下关闭或缩短。
-- 自定义浮层提示（`.ui-tooltip`）挂载在 `body` 下使用 `position: fixed`，由 `js/ui.js` 按目标矩形与视口尺寸计算位置；导出菜单 `aria-haspopup="menu"`、`aria-expanded` 与方向键导航由 `js/app.js` 维护；弹窗设置 `role="dialog"` / `aria-modal` / `aria-labelledby`，支持 Tab 循环与 Esc 关闭。
-- 滑块的已填充轨道通过 `--fill` 百分比渐变实现，由 `LyricUI.paintRange` 在状态更新时刷新；带状态切换的按钮同步维护 `aria-pressed`。
+完整规则与取舍见 [`DESIGN.md`](../DESIGN.md) 与 [`UI_SKILLS.md`](UI_SKILLS.md)。
+
+- 设计令牌位于 `css/style.css` 顶部 `:root`：深石油青中性层（`--bg` `#0a1215`、`--bg-elev` `#0e181c`、`--toolbar` `#0c161a`、`--panel` `#121f24`、`--panel-2` `#17282e`）、纸白正文（`--text` / `--text-strong` / `--text-soft` / `--muted` / `--faint`）、信号青 `--accent` `#2ec4b6`、琥珀 `--amber` `#f2a65a`、成功/危险语义色；结构线 `--border` / `--border-strong` / `--border-control`；浮层阴影 `--shadow-float`；圆角 `--radius-sm/md/lg`；动效 `--ease-out` / `--ease-in-out` / `--ease-drawer` 与 `--dur-*`；字体仅两套：`--sans`（全部界面角色）与 `--mono`（时间码/测量值）。
+- 顶栏与时间轴工具栏使用 `.top-action-group` / `.tool-cluster` 分组控制簇；`#btn-correct` 上的 `#hq-dot` 以 `.hq-online` / `.hq-offline` 表示本地引擎连接状态（仅状态点 + tooltip 文本，不靠颜色单独传达）。
+- 断点：1180px（收紧工程区与缩放）、1000px（检查器浮层 `min(340px, 92vw)`）、820px（顶栏与工具栏仅图标，品牌 h1 视觉隐藏但保留在读屏树）、680px（工具栏横向滚动）、620px（精简空状态/tooltip）；`pointer: coarse` 下可点击目标 ≥ 44px。
+- 动效：按钮按下 `scale(.97)` 120ms；Tooltip 125ms（首个延迟 380ms，相邻 `data-instant` 0ms）；菜单 180/120ms `@starting-style` + `transform-origin: top right`；弹窗 240/160ms 居中 scale + 遮罩 opacity；Toast 260ms `ease` 与线性进度条；进度条/HUD 进度使用 `transform: scaleX()`；`prefers-reduced-motion` 下保留透明度/颜色反馈并移除位移与缩放。
+- 自定义浮层提示（`.ui-tooltip`）挂载在 `body` 下使用 `position: fixed`，由 `js/ui.js` 按目标矩形与视口尺寸计算位置；导出菜单 `aria-haspopup="menu"` / `aria-expanded` / `aria-controls` 与方向键导航由 `js/app.js` 维护（键盘打开跳过动画）；弹窗设置 `role="dialog"` / `aria-modal` / `aria-labelledby`，支持 Tab 循环、Esc 关闭、可滚动正文聚焦与关闭后焦点恢复。
+- 跳过链接（`.skip-link`）是 `body` 首个可聚焦元素；`#timeline` 为 `tabindex="-1"` 的 region；主题文本选区、滚动条、焦点环与 `tabular-nums` 均使用令牌颜色。
+- 所有字符型控件图标替换为 Lucide 内联 SVG（许可见 `NOTICE.md`）；`LyricUI.init` 为静态图标补 `aria-hidden` / `focusable="false"`。
 
 ## 8. 自动化验收
 
-`tests/smoke.spec.js` 使用 Playwright（Chromium headless）在真实浏览器中验证：示例工程载入、自定义 tooltip、导出菜单键盘导航且不触发全局快捷键、选中字/检查器/锁定撤销、帮助弹窗焦点循环与焦点恢复、浏览器快速修正预览、390px 窄屏工具栏不溢出、状态切换后 tooltip 与滑块填充正常。`playwright.config.js` 会自动启动 `python -m http.server 8791`（或复用已运行实例），并收集 `pageerror` 作为失败条件。
+- `tests/smoke.spec.js`（Playwright，Chromium headless）：空状态与操作说明入口、示例载入、skip link 与页面缩放、SVG 图标与可访问名称、自定义 tooltip（即时相邻）与导出菜单键盘导航（不触发全局快捷键）、选中/检查器/锁定撤销、帮助弹窗焦点循环与恢复、浏览器快速修正预览、390/320 窄屏无页面溢出、减弱动效无位移、原生 Space 激活与时间轴播放切换、滑块填充与状态切换、`pointer: coarse` 下 44px 触控目标。
+- `tests/accessibility.spec.js`（axe-core）：对 empty / demo / inspector / help / correction / mobile-empty 运行 WCAG 2.0/2.1/2.2 A+AA 与 best-practice 规则，断言零违规。
+- `playwright.config.js` 自动启动 `python -m http.server 8791`（或复用已运行实例），并收集 `pageerror` 作为失败条件；CI 运行 `npm run check:js`、`py_compile` 与 `npm run test:ui`。
 
 ## 9. 扩展建议
 
