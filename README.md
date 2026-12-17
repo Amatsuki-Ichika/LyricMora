@@ -58,6 +58,18 @@ D:\path\to\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
 
 > 所有音频与歌词只在本机浏览器和 `127.0.0.1` 服务之间传输，不会上传到互联网。请勿把 8765 端口暴露到公网。
 
+### 浏览器验收测试（可选，面向贡献者）
+
+前端运行时不需要 Node.js；仅自动验收测试使用 Playwright：
+
+```powershell
+npm install
+npx playwright install chromium
+npm run test:ui
+```
+
+若本机已有 Chromium，可通过环境变量 `CHROMIUM_PATH` 指定可执行文件路径。测试会启动静态服务器（或复用已运行的 8791 服务器），覆盖示例载入、工具提示、导出菜单键盘导航、选中/锁定撤销、帮助弹窗焦点循环、浏览器快速修正预览与窄屏布局。
+
 ## 常用快捷键
 
 | 快捷键 | 作用 |
@@ -95,6 +107,7 @@ D:\path\to\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
 │   ├── align.js             # 浏览器端快速修正
 │   ├── audio.js             # Web Audio 播放、频谱、节拍器
 │   ├── timeline.js          # 时间轴渲染与拖拽交互
+│   ├── ui.js                # 自定义 tooltip、滑块填充等轻量界面基础件
 │   └── app.js               # 状态、历史、持久化与界面逻辑
 ├── tools/hq-align/
 │   ├── server.py            # FastAPI 本地桥接服务
@@ -103,7 +116,10 @@ D:\path\to\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
 ├── docs/
 │   ├── ARCHITECTURE.md      # 前端架构与数据模型
 │   └── HQ_ALIGN.md          # 高精度对齐原理、接口与测试
-├── tests/                   # Playwright 浏览器验收测试（可选）
+├── tests/smoke.spec.js      # Playwright 浏览器验收测试
+├── playwright.config.js
+├── package.json             # 仅测试工具链；前端运行时无 npm 依赖
+├── .github/workflows/ci.yml # 语法检查 + Playwright 冒烟测试
 ├── AGENTS.md                # 面向 AI 编码代理的仓库指南
 ├── CLAUDE.md                # Claude Code 入口（引用 AGENTS.md）
 ├── CONTRIBUTING.md

@@ -29,17 +29,18 @@ LyricFlow 是一个零构建、可直接 `file://` 打开的纯前端逐字歌�
 | `js/align.js` | 浏览器端快速起音修正 |
 | `js/audio.js` | Web Audio 播放、频谱、节拍器、导出 WAV |
 | `js/timeline.js` | Canvas 频谱/网格/波形、DOM 字块渲染、拖拽/缩放/滚动 |
+| `js/ui.js` | 零依赖界面基础件：自定义视口内 tooltip、`title` 迁移、滑块填充 |
 | `js/app.js` | 应用状态、撤销栈、会话持久化、修正流程与预览、快捷键 |
 | `tools/hq-align/engine.py` | 本地高精度对齐核心 |
 | `tools/hq-align/server.py` | FastAPI 桥接：`/api/ping`、`/api/align`、静态文件挂载 |
-| `tests/` | Playwright 冒烟/界面验收测试（不参与运行时） |
+| `tests/smoke.spec.js` | Playwright 冒烟/界面验收测试（不参与运行时） |
 | `docs/` | 架构与算法文档；改动行为时同步更新 |
 
 ## 常用命令
 
 ```powershell
-# JS 语法检查（每个文件）
-node --check js/app.js
+# 全部前端脚本语法检查
+npm run check:js
 
 # Python 语法检查
 & "python" -m py_compile tools/hq-align/engine.py tools/hq-align/server.py
@@ -51,8 +52,9 @@ cd tools/hq-align
 # 纯静态服务（端口 8791）
 python -m http.server 8791 --bind 127.0.0.1
 
-# Playwright 浏览器验收（首次需 npm install）
+# Playwright 浏览器验收（首次需 npm install 与 npx playwright install chromium）
 npm run test:ui
+# 如本机已装 Chromium，可用 CHROMIUM_PATH 指定可执行文件
 ```
 
 > 仓库内的 `启动高精度修正.bat` 与本机真实 Python 路径相关；在其他机器上需要修改 `PY` 变量。

@@ -51,7 +51,11 @@
   var corrRunning = false;
   var corrCancel = false;
   var reviewList = [];
-  var hqBase = (location.protocol === "http:" || location.protocol === "https:") ? "" : "http://127.0.0.1:8765";
+  var modalReturnFocus = null;
+  var modalSeq = 0;
+  var hqBase = ((location.protocol === "http:" || location.protocol === "https:") && location.port === "8765")
+    ? ""
+    : "http://127.0.0.1:8765";
   var hqReady = false;
   var hqInfo = null;
   var hqChecking = null;
@@ -62,6 +66,16 @@
   /* =========================================================
      基础工具
      ========================================================= */
+
+  function setTip(target, text) {
+    if (!target) return;
+    if (window.LyricUI && window.LyricUI.setTip) window.LyricUI.setTip(target, text);
+    else target.title = text;
+  }
+
+  function paintRange(input) {
+    if (input && window.LyricUI && window.LyricUI.paintRange) window.LyricUI.paintRange(input);
+  }
 
   function uid(prefix) {
     idSeq += 1;
@@ -341,6 +355,7 @@
   function updateZoomUI() {
     els.zoom.value = String(Math.round(state.zoom));
     els.zoomLabel.textContent = String(Math.round(state.zoom));
+    paintRange(els.zoom);
   }
 
   function updateBpmUI() {
@@ -408,21 +423,29 @@
 
   function updateSettingsUI() {
     els.btnSpectrum.classList.toggle("active", state.spectrum);
-    els.btnSpectrum.title = state.spectrum ? "关闭频谱背景" : "开启频谱背景";
+    setTip(els.btnSpectrum, state.spectrum ? "关闭频谱背景" : "开启频谱背景");
+    els.btnSpectrum.setAttribute("aria-pressed", String(state.spectrum));
     els.btnPlayhead.classList.toggle("active", state.showPlayhead);
-    els.btnPlayhead.title = state.showPlayhead ? "隐藏大播放头" : "显示大播放头";
+    setTip(els.btnPlayhead, state.showPlayhead ? "隐藏大播放头" : "显示大播放头");
+    els.btnPlayhead.setAttribute("aria-pressed", String(state.showPlayhead));
     els.btnLyrics.classList.toggle("active", state.showLyrics);
-    els.btnLyrics.title = state.showLyrics ? "隐藏滚动歌词" : "显示滚动歌词";
+    setTip(els.btnLyrics, state.showLyrics ? "隐藏滚动歌词" : "显示滚动歌词");
+    els.btnLyrics.setAttribute("aria-pressed", String(state.showLyrics));
     els.btnRomaji.classList.toggle("active", state.romaji);
-    els.btnRomaji.title = "显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）";
+    setTip(els.btnRomaji, "显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）");
+    els.btnRomaji.setAttribute("aria-pressed", String(state.romaji));
     els.btnGrid.classList.toggle("active", state.showGrid);
-    els.btnGrid.title = state.showGrid ? "隐藏节拍网格" : "显示节拍网格";
+    setTip(els.btnGrid, state.showGrid ? "隐藏节拍网格" : "显示节拍网格");
+    els.btnGrid.setAttribute("aria-pressed", String(state.showGrid));
     els.btnMetronome.classList.toggle("active", state.metronome);
-    els.btnMetronome.title = state.metronome ? "关闭逐字节拍器" : "开启逐字节拍器";
+    setTip(els.btnMetronome, state.metronome ? "关闭逐字节拍器" : "开启逐字节拍器");
+    els.btnMetronome.setAttribute("aria-pressed", String(state.metronome));
     els.metronomeVolume.value = String(Math.round(state.metronomeVolume * 100));
     els.metronomeLabel.textContent = String(Math.round(state.metronomeVolume * 100));
+    paintRange(els.metronomeVolume);
     document.querySelectorAll("#btn-loop-line, #btn-loop-line-insp").forEach(function (btn) {
       btn.classList.toggle("active", state.loopLine);
+      btn.setAttribute("aria-pressed", String(state.loopLine));
     });
   }
 
@@ -431,7 +454,7 @@
     var pauseIco = els.btnPlay.querySelector(".ico-pause");
     playIco.classList.toggle("hidden", state.playing);
     pauseIco.classList.toggle("hidden", !state.playing);
-    els.btnPlay.title = state.playing ? "暂停 (Space)" : "播放 (Space)";
+    setTip(els.btnPlay, state.playing ? "暂停 (Space)" : "播放 (Space)");
     els.btnPlay.setAttribute("aria-label", state.playing ? "暂停" : "播放");
   }
 
@@ -441,8 +464,11 @@
     var muted = state.muted || state.volume <= 0.001;
     muteIco.classList.toggle("hidden", muted);
     mutedIco.classList.toggle("hidden", !muted);
-    els.btnMute.title = muted ? "取消静音 (M)" : "静音 (M)";
+    setTip(els.btnMute, muted ? "取消静音 (M)" : "静音 (M)");
+    els.btnMute.setAttribute("aria-label", muted ? "取消静音" : "静音");
+    els.btnMute.setAttribute("aria-pressed", String(state.muted));
     els.volume.value = String(Math.round(state.volume * 100));
+    paintRange(els.volume);
     els.volume.disabled = false;
     els.volLabel.textContent = String(Math.round(state.volume * 100));
     els.btnMute.classList.toggle("active", state.muted);
@@ -1112,9 +1138,9 @@
     if (!els.btnReview) return;
     els.btnReview.hidden = reviewList.length === 0;
     els.reviewCount.textContent = String(reviewList.length);
-    els.btnReview.title = reviewList.length
+    setTip(els.btnReview, reviewList.length
       ? "跳到下一个待确认的字（共 " + reviewList.length + " 个）"
-      : "没有待确认的字";
+      : "没有待确认的字");
   }
 
   function reviewNext() {
@@ -1192,13 +1218,13 @@
     if (word.locked) {
       els.btnLockWord.textContent = "已锁定";
       els.btnLockWord.classList.add("active");
-      els.btnLockWord.title = "点击解锁（解锁后可被智能修正改动）";
+      setTip(els.btnLockWord, "点击解锁（解锁后可被智能修正改动）");
       els.inspConf.textContent = "锚点 · 修正时保持不动";
       els.inspConf.className = "conf-readout anchor";
     } else {
       els.btnLockWord.textContent = "锁定时间";
       els.btnLockWord.classList.remove("active");
-      els.btnLockWord.title = "锁定后智能修正不会改动这个字的时间 (K)";
+      setTip(els.btnLockWord, "锁定后智能修正不会改动这个字的时间 (K)");
       if (word.manual) {
         els.inspConf.textContent = "手动校准 · 作为锚点";
         els.inspConf.className = "conf-readout anchor";
@@ -1234,9 +1260,11 @@
           hqCheckedAt = Date.now();
           hqChecking = null;
           if (els.btnCorrect) {
-            els.btnCorrect.title = hqReady
-              ? "智能修正逐字时间（已连接本地高精度引擎）"
-              : "智能修正逐字时间";
+            setTip(els.btnCorrect, hqReady
+              ? "智能修正逐字时间（本地高精度引擎已连接）"
+              : "智能修正逐字时间（未连接本地引擎，可使用浏览器快速版）");
+            els.btnCorrect.classList.toggle("hq-online", hqReady);
+            els.btnCorrect.classList.toggle("hq-offline", !hqReady);
           }
           resolve(hqReady);
         });
@@ -2002,11 +2030,11 @@
         var joined = Math.abs(rec.word.end - next.start) <= 0.02;
         els.btnJoinNext.disabled = false;
         els.btnJoinNext.textContent = joined ? "分离留白" : "吸附下一字";
-        els.btnJoinNext.title = joined ? "在选中字与下一字之间留出 0.1s 空白" : "把下一字及后续字吸附到选中字末尾";
+        setTip(els.btnJoinNext, joined ? "在选中字与下一字之间留出 0.1s 空白" : "把下一字及后续字吸附到选中字末尾");
       } else {
         els.btnJoinNext.disabled = true;
         els.btnJoinNext.textContent = "分离留白";
-        els.btnJoinNext.title = "本行最后一个字没有下一字";
+        setTip(els.btnJoinNext, "本行最后一个字没有下一字");
       }
       updateLockReadout(rec.word);
     } else {
@@ -2020,10 +2048,10 @@
     var allLocked = textWords.length > 0 && textWords.every(function (w) { return w.locked; });
     els.btnLockLine.textContent = allLocked ? "解锁本行" : "锁定本行";
     els.btnLockLine.classList.toggle("active", allLocked);
-    els.btnLockLine.title = allLocked
+    setTip(els.btnLockLine, allLocked
       ? "解锁本行所有字，允许智能修正改动它们"
-      : "锁定本行所有字，智能修正不会改动它们";
-    els.btnCorrectLine.title = "只智能修正第 " + lineNumber(line) + " 行";
+      : "锁定本行所有字，智能修正不会改动它们");
+    setTip(els.btnCorrectLine, "只智能修正第 " + lineNumber(line) + " 行");
     setInput(els.inspPart, line.part || "");
     renderLinePreview(line, rec ? rec.word.id : null);
     els.btnLoopLineInsp.classList.toggle("active", state.loopLine && state.selection.lineId === line.id);
@@ -2264,16 +2292,45 @@
      弹窗与提示
      ========================================================= */
 
-  function showModal(modal) {
-    closeModal();
-    els.modalRoot.appendChild(modal);
-    els.modalRoot.classList.add("show");
+  function getModalFocusables() {
+    if (!els.modalRoot) return [];
+    return Array.prototype.slice.call(els.modalRoot.querySelectorAll(
+      'button:not([disabled]):not([hidden]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(function (node) { return node.offsetParent !== null; });
   }
 
-  function closeModal() {
+  function showModal(modal) {
+    closeModal(true);
+    modalReturnFocus = document.activeElement;
+    modalSeq += 1;
+    var title = modal.querySelector("h3");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.tabIndex = -1;
+    if (title) {
+      if (!title.id) title.id = "modal-title-" + modalSeq;
+      modal.setAttribute("aria-labelledby", title.id);
+    }
+    els.modalRoot.appendChild(modal);
+    els.modalRoot.classList.add("show");
+    document.body.classList.add("modal-open");
+    requestAnimationFrame(function () {
+      if (els.modalRoot.contains(modal)) {
+        try { modal.focus({ preventScroll: true }); } catch (e) { modal.focus(); }
+      }
+    });
+  }
+
+  function closeModal(silent) {
     if (corrRunning) corrCancel = true;
+    var wasOpen = els.modalRoot.classList.contains("show");
     els.modalRoot.classList.remove("show");
     els.modalRoot.textContent = "";
+    document.body.classList.remove("modal-open");
+    if (wasOpen && !silent && modalReturnFocus && modalReturnFocus.focus) {
+      try { modalReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+    }
+    if (!silent) modalReturnFocus = null;
   }
 
   function openHelp() {
@@ -2355,7 +2412,7 @@
     ]));
 
     body.appendChild(grid);
-    body.appendChild(el("p", "help-note", "播放时顶部是 AMLL 风格逐字滚动歌词：当前行居中，字随进度逐个点亮，上下行淡出滚动。工具栏「罗马音」按假名转写，含汉字的词读音不唯一，默认不显示；可写成「漢字(かんじ)」显式注音。工具栏「识拍」会分析音频前 120 秒估计 BPM，网格每拍一条线、每 4 拍加粗，BPM 可手动修正。「修正」支持两种引擎：浏览器快速版直接在本页分析人声起音；本地高精度版先运行项目里的「启动高精度修正.bat」，会分离人声，日文用日语 CTC、英文和多语种混排用多语种 CTC 逐字对齐。短句在音频里重复唱了多遍、歌词只写了一遍时，预览里会单独列出「检测到 N 次重复」，勾选后展开成实际唱出的多遍。修正结果不会直接写入，而是先显示逐行预览，你勾选认可的行再应用；锁定与手动改过的字始终不动，低置信字会标为「待确认」。底部左侧的节拍按钮会在每个字（英文是每个单词）的开始时间发出点击声，音量与音乐独立，可用来检查逐字起音。"));
+    body.appendChild(el("p", "help-note", "播放时顶部是 AMLL 风格逐字滚动歌词：当前行居中，字随进度逐个点亮，上下行淡出滚动。工具栏「罗马音」按假名转写，含汉字的词读音不唯一，默认不显示；可写成「漢字(かんじ)」显式注音。工具栏「识拍」会分析音频前 120 秒估计 BPM，网格每拍一条线、每 4 拍加粗，BPM 可手动修正。「修正」支持两种引擎：浏览器快速版直接在本页分析人声起音；本地高精度版先运行项目里的「启动高精度修正.bat」，会分离人声，日文用日语 CTC、英文和多语种混排用多语种 CTC 逐字对齐。短句在音频里重复唱了多遍、歌词只写了一遍时，或同一个字被连续重复演唱但只写了一次时，预览里会单独列出并给出展开后的逐字结果，勾选后应用。修正结果不会直接写入，而是先显示逐行预览，你勾选认可的行再应用；锁定与手动改过的字始终不动，低置信字会标为「待确认」。底部左侧的节拍按钮会在每个字（英文是每个单词）的开始时间发出点击声，音量与音乐独立，可用来检查逐字起音。"));
 
     var foot = el("div", "modal-foot");
     foot.appendChild(el("span", "hint", "全部处理都在本机完成；高精度模式只连接 127.0.0.1 的本地服务，不经过互联网。"));
@@ -2371,13 +2428,19 @@
 
   function toast(message, kind, ms) {
     var box = els.toast;
-    box.textContent = message;
-    box.className = "show" + (kind ? " " + kind : "");
+    if (!box) return;
+    if (els.toastMsg) els.toastMsg.textContent = message;
+    else box.textContent = message;
+    var duration = Number(ms) > 0 ? Number(ms) : 2800;
+    box.className = "";
+    void box.offsetWidth;
+    box.style.setProperty("--toast-ms", duration + "ms");
+    box.className = "show" + (kind === "success" || kind === "error" ? " " + kind : "");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       box.className = "";
       toastTimer = null;
-    }, ms || 2800);
+    }, duration);
   }
 
   /* =========================================================
@@ -2729,7 +2792,7 @@
       "btn-edit-line", "btn-del-line", "btn-lock-word", "insp-conf", "btn-lock-line", "btn-correct-line",
       "btn-play", "btn-stop", "btn-loop-line", "btn-playhead", "time-current", "time-total",
       "progress", "progress-fill", "progress-knob",
-      "btn-mute", "volume", "vol-label", "modal-root", "toast",
+      "btn-mute", "volume", "vol-label", "modal-root", "toast", "toast-msg", "hq-dot",
       "btn-metronome", "metronome-volume", "metronome-label"
     ].forEach(function (id) { els[camel(id)] = $(id); });
   }
@@ -2869,23 +2932,43 @@
     // 导出菜单
     els.btnExport.addEventListener("click", function (e) {
       e.stopPropagation();
-      var open = !els.exportMenu.classList.contains("hidden");
-      els.exportMenu.classList.toggle("hidden", open);
-      els.btnExport.setAttribute("aria-expanded", String(!open));
+      if (els.exportMenu.classList.contains("hidden")) openExportMenu(false);
+      else closeExportMenu();
+    });
+    els.btnExport.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        openExportMenu(true);
+      }
     });
     els.exportMenu.addEventListener("click", function (e) {
       var item = e.target.closest("[data-format]");
       if (item) {
         doExport(item.dataset.format);
-        closeExportMenu();
+        closeExportMenu(true);
       }
+    });
+    els.exportMenu.addEventListener("keydown", function (e) {
+      var items = exportMenuItems();
+      if (!items.length) return;
+      var idx = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); items[(idx + 1 + items.length) % items.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); items[(idx - 1 + items.length) % items.length].focus(); }
+      else if (e.key === "Home") { e.preventDefault(); e.stopPropagation(); items[0].focus(); }
+      else if (e.key === "End") { e.preventDefault(); e.stopPropagation(); items[items.length - 1].focus(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeExportMenu(true); }
+      else if (e.key === "Tab") { closeExportMenu(); }
     });
     document.addEventListener("click", function (e) {
       if (!els.exportWrap.contains(e.target)) closeExportMenu();
     });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !els.exportMenu.classList.contains("hidden")) closeExportMenu(true);
+    });
 
     els.btnClear.addEventListener("click", clearProject);
-    els.btnClear.addEventListener("click", closeExportMenu);
+    els.btnClear.addEventListener("click", function () { closeExportMenu(); });
 
     bindInspector();
     bindGlobalKeys();
@@ -2909,9 +2992,24 @@
     toast(state.showPlayhead ? "大播放头：显示" : "大播放头：隐藏（使用段内扫描线）", null, 1500);
   }
 
-  function closeExportMenu() {
+  function exportMenuItems() {
+    return Array.prototype.slice.call(els.exportMenu.querySelectorAll(".menu-item"));
+  }
+
+  function openExportMenu(focusFirst) {
+    els.exportMenu.classList.remove("hidden");
+    els.btnExport.setAttribute("aria-expanded", "true");
+    if (focusFirst) {
+      var first = exportMenuItems()[0];
+      if (first) first.focus();
+    }
+  }
+
+  function closeExportMenu(returnFocus) {
+    var wasOpen = !els.exportMenu.classList.contains("hidden");
     els.exportMenu.classList.add("hidden");
     els.btnExport.setAttribute("aria-expanded", "false");
+    if (returnFocus && wasOpen) els.btnExport.focus();
   }
 
   function seekFromProgress(e) {
@@ -3053,12 +3151,26 @@
 
   function bindGlobalKeys() {
     document.addEventListener("keydown", function (e) {
-      if (isTypingTarget(e.target)) return;
-
       if (els.modalRoot.classList.contains("show")) {
-        if (e.key === "Escape") { e.preventDefault(); closeModal(); }
+        if (e.key === "Escape") { e.preventDefault(); closeModal(); return; }
+        if (e.key === "Tab") {
+          var focusables = getModalFocusables();
+          if (!focusables.length) { e.preventDefault(); return; }
+          var first = focusables[0];
+          var last = focusables[focusables.length - 1];
+          var modalBox = els.modalRoot.querySelector(".modal");
+          if (e.shiftKey && (document.activeElement === first || document.activeElement === modalBox)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+          return;
+        }
         return;
       }
+      if (isTypingTarget(e.target)) return;
 
       var mod = e.ctrlKey || e.metaKey;
       var key = String(e.key || "").toLowerCase();
@@ -3209,6 +3321,7 @@
 
   function boot() {
     cacheEls();
+    if (window.LyricUI) window.LyricUI.init();
     restoreSession();
     engine.setVolume(state.muted ? 0 : state.volume);
     engine.setClickVolume(state.metronomeVolume);
@@ -3228,6 +3341,7 @@
 
     restoreAudio();
     checkHQ();
+    if (window.LyricUI) window.LyricUI.paintAllRanges();
 
     window.addEventListener("beforeunload", saveSession);
     document.addEventListener("visibilitychange", function () {

@@ -4,9 +4,9 @@
 
 ## 1. 运行方式
 
-- `index.html` 直接加载 `css/style.css` 与 7 个 IIFE 脚本（顺序：`formats → romaji → beat → align → audio → timeline → app`）。
+- `index.html` 直接加载 `css/style.css` 与 8 个 IIFE 脚本（顺序：`formats → romaji → beat → align → audio → timeline → ui → app`）。
 - 不使用 ES Module、打包器或远程资源，可直接以 `file://` 打开，也可通过 `http.server` 或本地 FastAPI 服务的静态挂载访问。
-- 所有脚本通过 `window.LyricFormats`、`window.LyricRomaji`、`window.BeatDetector`、`window.AudioEngine`、`window.LyricTimeline` 等全局对象衔接。
+- 所有脚本通过 `window.LyricFormats`、`window.JapaneseRomaji`、`window.BeatDetect`、`window.LyricAlign`、`window.AudioEngine`、`window.Timeline`、`window.LyricUI` 等全局对象衔接。
 
 ## 2. 内部数据模型
 
@@ -44,12 +44,13 @@ project = {
 | 模块 | 入口 | 职责 |
 | --- | --- | --- |
 | `js/formats.js` | `LyricFormats` | `parseFile(name, content, opts)` 自动识别并解析 LRC/ELRC/SRT/VTT/TTML/JSON/TXT；`exportProject(project, format)` 导出逐字/行级格式。负责逐字标记解析、CJK 分词拼接与格式序列化。 |
-| `js/romaji.js` | `LyricRomaji` | 假名与唯一读音汉字的罗马音转换；多读音汉字不输出，避免误导。 |
-| `js/beat.js` | `BeatDetector` | 基于能量与自相关/周期性估计 BPM，输出节拍相位。 |
+| `js/romaji.js` | `JapaneseRomaji` | 假名与唯一读音汉字的罗马音转换；多读音汉字不输出，避免误导。 |
+| `js/beat.js` | `BeatDetect` | 基于能量与自相关/周期性估计 BPM，输出节拍相位。 |
 | `js/align.js` | `LyricAlign` | 浏览器端快速修正：中置声道提取、人声频段谱通量、音高持续性、起音峰候选打分；三档力度（soft/normal/strong）；尊重 `locked/manual` 锚点。 |
 | `js/audio.js` | `AudioEngine` | Web Audio 播放/跳转/循环、AnalyserNode 频谱数据、逐字节拍器调度；`bufferToWavFile()` 把音频转成 WAV 供本地高精度服务上传。 |
-| `js/timeline.js` | `LyricTimeline` | 两层 Canvas（`fx-canvas` 频谱、`bg-canvas` 网格/波形）与 DOM 时间轴内容（`#content` 下的字块、行标签、分隔线、引导线）。负责缩放/滚动/拖拽/磁吸/拆字/行内编辑与播放头/扫描线/高亮进度更新。 |
-| `js/app.js` | 应用控制器 | 全局 `state`、撤销/重做快照栈、DOM 绑定、快捷键、检查器、弹窗、Toast、文件载入/拖放、会话保存/恢复、修正流程（浏览器/本地 HQ）与预览应用。 |
+| `js/timeline.js` | `Timeline` | 两层 Canvas（`fx-canvas` 频谱、`bg-canvas` 网格/波形）与 DOM 时间轴内容（`#content` 下的字块、行标签、分隔线、引导线）。负责缩放/滚动/拖拽/磁吸/拆字/行内编辑与播放头/扫描线/高亮进度更新。 |
+| `js/ui.js` | `LyricUI` | 零依赖界面基础件：将静态/动态 `title` 迁移为 `data-tip` 并补全无障碍标签；挂载单例 `.ui-tooltip` 到 `body`，按视口自动上下翻转与水平夹取；为 `input[type=range]` 写入 `--fill` 进度。 |
+| `js/app.js` | 应用控制器 | 全局 `state`、撤销/重做快照栈、DOM 绑定、快捷键、检查器、弹窗（焦点循环/恢复）、导出菜单键盘导航、Toast、文件载入/拖放、会话保存/恢复、修正流程（浏览器/本地 HQ）与预览应用。 |
 
 ## 4. 时间轴与渲染
 
@@ -80,12 +81,18 @@ project = {
 
 ## 7. 样式与设计系统
 
-- 所有设计令牌位于 `css/style.css` 顶部 `:root`：背景/面板层级、语义强调色、危险色、圆角、阴影、缓动曲线与字体栈。
-- 断点：1180px（收紧工程区与音量）、1000px（检查器浮层）、820px（顶栏仅图标）、620px（播放器精简）。
-- 动画统一使用 `--ease-out` / `--ease-spring` 等令牌；`@media (prefers-reduced-motion: reduce)` 下关闭过渡。
-- 自定义浮层提示（tooltip）与导出菜单由 `js/app.js` 定位到视口内；Toast 使用 `role="status"` 供读屏器播报。
+- 所有设计令牌位于 `css/style.css` 顶部 `:root`：深靛蓝基底（`--bg` / `--bg-elev` / `--panel` / `--panel-2`）、暖纸白正文（`--text` / `--muted` / `--faint`）、长春花蓝信号色（`--accent`）、琥珀播放头（`--amber`）与危险/成功语义色；圆角、阴影、`--ease-out` / `--ease-spring` / `--ease-snap` 缓动曲线与三套字体栈（`--display` Bahnschrift、`--sans` 系统界面字体、`--mono` Cascadia Mono）。
+- 顶栏与时间轴工具栏使用 `.top-action-group` / `.tool-cluster` 分组控制簇；`#btn-correct` 上的 `#hq-dot` 以 `.hq-online` / `.hq-offline` 表示本地引擎连接状态。
+- 断点：1180px（收紧工程区与缩放）、1000px（检查器浮层，宽度 `min(340px, 92vw)`）、820px（顶栏与工具栏仅图标）、680px（工具栏可横向滚动）、620px（播放器与空状态精简）。
+- 动效：菜单 `menuIn`、弹窗 `modalIn`/`veilIn`、Toast 弹性进入与进度条 `toastProgress`、Tooltip 缩放淡入；统一在 `@media (prefers-reduced-motion: reduce)` 下关闭或缩短。
+- 自定义浮层提示（`.ui-tooltip`）挂载在 `body` 下使用 `position: fixed`，由 `js/ui.js` 按目标矩形与视口尺寸计算位置；导出菜单 `aria-haspopup="menu"`、`aria-expanded` 与方向键导航由 `js/app.js` 维护；弹窗设置 `role="dialog"` / `aria-modal` / `aria-labelledby`，支持 Tab 循环与 Esc 关闭。
+- 滑块的已填充轨道通过 `--fill` 百分比渐变实现，由 `LyricUI.paintRange` 在状态更新时刷新；带状态切换的按钮同步维护 `aria-pressed`。
 
-## 8. 扩展建议
+## 8. 自动化验收
+
+`tests/smoke.spec.js` 使用 Playwright（Chromium headless）在真实浏览器中验证：示例工程载入、自定义 tooltip、导出菜单键盘导航且不触发全局快捷键、选中字/检查器/锁定撤销、帮助弹窗焦点循环与焦点恢复、浏览器快速修正预览、390px 窄屏工具栏不溢出、状态切换后 tooltip 与滑块填充正常。`playwright.config.js` 会自动启动 `python -m http.server 8791`（或复用已运行实例），并收集 `pageerror` 作为失败条件。
+
+## 9. 扩展建议
 
 - 新格式：在 `formats.js` 增加解析器并接入 `detectFormat` / `parseFile` / `exportProject`，同时更新 `README.md` 与测试。
 - 新编辑器操作：优先复用 `pushHistory()` + `renderAll()` 模式，确保撤销栈与持久化一致。

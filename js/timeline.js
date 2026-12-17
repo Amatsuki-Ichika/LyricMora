@@ -1159,11 +1159,11 @@
 
       // ----- 标尺背景 -----
       var rulerGrad = ctx.createLinearGradient(0, 0, 0, RULER_H);
-      rulerGrad.addColorStop(0, "rgba(11, 17, 25, 0.94)");
-      rulerGrad.addColorStop(1, "rgba(8, 12, 17, 0.72)");
+      rulerGrad.addColorStop(0, "rgba(13, 17, 28, 0.95)");
+      rulerGrad.addColorStop(1, "rgba(8, 10, 18, 0.72)");
       ctx.fillStyle = rulerGrad;
       ctx.fillRect(0, 0, w, RULER_H);
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.strokeStyle = "rgba(255,255,255,0.1)";
       ctx.beginPath();
       ctx.moveTo(0, RULER_H - 0.5);
       ctx.lineTo(w, RULER_H - 0.5);
@@ -1179,11 +1179,11 @@
       var t1 = (scroll + w) / zoom;
       var minor = step / 5;
 
-      ctx.font = "11.5px ui-monospace, SFMono-Regular, Consolas, monospace";
+      ctx.font = "12px \"Cascadia Mono\", ui-monospace, SFMono-Regular, Consolas, monospace";
       ctx.textBaseline = "alphabetic";
 
       var firstMinor = Math.floor(t0 / minor) * minor;
-      ctx.strokeStyle = "rgba(255,255,255,0.045)";
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (var mt = firstMinor; mt <= t1; mt += minor) {
@@ -1199,19 +1199,19 @@
         var x = tt * zoom - scroll;
         if (x < -30 || x > w + 30) continue;
         var px = Math.round(x) + 0.5;
-        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.strokeStyle = "rgba(255,255,255,0.17)";
         ctx.beginPath();
         ctx.moveTo(px, RULER_H - 10);
         ctx.lineTo(px, RULER_H);
         ctx.stroke();
 
-        ctx.strokeStyle = "rgba(255,255,255,0.035)";
+        ctx.strokeStyle = "rgba(255,255,255,0.05)";
         ctx.beginPath();
         ctx.moveTo(px, RULER_H);
         ctx.lineTo(px, h);
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(173, 190, 209, 0.72)";
+        ctx.fillStyle = "rgba(216, 214, 208, 0.78)";
         ctx.fillText(rulerLabel(tt, step), x + 6, 18);
       }
 
@@ -1230,7 +1230,7 @@
           var bx = Math.round(bt * zoom - scroll) + 0.5;
           if (bx < -2 || bx > w + 2) continue;
           var isBar = ((bi % 4) + 4) % 4 === 0;
-          ctx.strokeStyle = isBar ? "rgba(110, 168, 254, 0.26)" : "rgba(110, 168, 254, 0.11)";
+          ctx.strokeStyle = isBar ? "rgba(130, 152, 255, 0.26)" : "rgba(130, 152, 255, 0.11)";
           ctx.lineWidth = isBar ? 1.5 : 1;
           ctx.beginPath();
           ctx.moveTo(bx, RULER_H);
@@ -1243,8 +1243,8 @@
       // 轨道区域
       var laneY = this.laneTop;
       var laneH = this.laneH;
-      ctx.fillStyle = "rgba(255,255,255,0.012)";
-      ctx.strokeStyle = "rgba(255,255,255,0.045)";
+      ctx.fillStyle = "rgba(255,255,255,0.022)";
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
       roundRect(ctx, 0, laneY, w, laneH, 10);
       ctx.fill();
       ctx.stroke();
@@ -1279,7 +1279,7 @@
             var gd = gap[1] - gap[0];
             var label = (gap[0] <= 0.01 ? "前奏留白 " : "留白 ") + gd.toFixed(2) + "s";
             ctx.font = "10.5px ui-monospace, SFMono-Regular, Consolas, monospace";
-            ctx.fillStyle = "rgba(190, 202, 218, 0.3)";
+            ctx.fillStyle = "rgba(212, 214, 224, 0.44)";
             ctx.textAlign = "center";
             ctx.fillText(label, (x0 + x1) / 2, laneY + laneH / 2 + 3);
             ctx.textAlign = "start";
@@ -1297,7 +1297,7 @@
         var waveAmp = Math.min(h * 0.36, 240, maxUp, maxDown);
         this.drawWaveform(ctx, w, waveCenter - waveAmp, waveAmp * 2, scroll, zoom, peaks.data, peaks.rate);
       } else {
-        ctx.strokeStyle = "rgba(110, 168, 254, 0.14)";
+        ctx.strokeStyle = "rgba(130, 152, 255, 0.14)";
         ctx.setLineDash([5, 6]);
         ctx.beginPath();
         ctx.moveTo(0, laneY + laneH / 2 + 0.5);
@@ -1312,9 +1312,9 @@
       var amp = Math.min(h / 2 - 8, 220);
       if (amp < 4) amp = 4;
       var grad = ctx.createLinearGradient(0, center - amp, 0, center + amp);
-      grad.addColorStop(0, "rgba(110, 168, 254, 0.08)");
-      grad.addColorStop(0.5, "rgba(110, 168, 254, 0.28)");
-      grad.addColorStop(1, "rgba(110, 168, 254, 0.08)");
+      grad.addColorStop(0, "rgba(130, 152, 255, 0.11)");
+      grad.addColorStop(0.5, "rgba(130, 152, 255, 0.36)");
+      grad.addColorStop(1, "rgba(130, 152, 255, 0.11)");
       ctx.fillStyle = grad;
       for (var x = 0; x < w; x++) {
         var ta = (scroll + x) / zoom;
@@ -1330,7 +1330,7 @@
         var hh = Math.max(0.6, m * amp);
         ctx.fillRect(x, center - hh, 1, hh * 2);
       }
-      ctx.strokeStyle = "rgba(110, 168, 254, 0.16)";
+      ctx.strokeStyle = "rgba(130, 152, 255, 0.24)";
       ctx.beginPath();
       ctx.moveTo(0, center + 0.5);
       ctx.lineTo(w, center + 0.5);
@@ -1403,9 +1403,9 @@
 
       var n = data.length;
       var grad = ctx.createLinearGradient(0, center - maxH, 0, center + maxH);
-      grad.addColorStop(0, "rgba(110, 168, 254, 0.34)");
-      grad.addColorStop(0.5, "rgba(110, 168, 254, 0.44)");
-      grad.addColorStop(1, "rgba(110, 168, 254, 0.34)");
+      grad.addColorStop(0, "rgba(130, 152, 255, 0.34)");
+      grad.addColorStop(0.5, "rgba(130, 152, 255, 0.44)");
+      grad.addColorStop(1, "rgba(130, 152, 255, 0.34)");
       ctx.fillStyle = grad;
 
       for (var i = 0; i < bars; i++) {

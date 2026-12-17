@@ -6,7 +6,7 @@
 <title>LyricFlow · 逐字歌词工作台</title>
 <meta name="description" content="单条连续时间轴的逐字歌词编辑器：拖拽字块时长、磁吸边界、点击行播放、频谱背景、多格式导入导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0e13'/%3E%3Cpath d='M7 20v-8M12 23V9M17 19v-6M22 22V10M27 18v-4' stroke='%236ea8fe' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261215a">
+<link rel="stylesheet" href="css/style.css?v=20261217a">
 </head>
 <body>
 
@@ -28,43 +28,46 @@
   </div>
 
   <div class="topbar-actions">
-    <button class="tb" id="btn-load-audio" title="载入音频，或直接拖入文件">
-      <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
-      <span>音频</span>
-    </button>
-    <button class="tb" id="btn-load-lyrics" title="载入歌词：LRC / ELRC / SRT / VTT / TTML / JSON / TXT">
-      <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>
-      <span>歌词</span>
-    </button>
-    <span class="sep"></span>
-    <button class="icon-btn" id="btn-undo" title="撤销 (Ctrl+Z)" disabled>
-      <svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 0 12h-2"/></svg>
-    </button>
-    <button class="icon-btn" id="btn-redo" title="重做 (Ctrl+Y)" disabled>
-      <svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12h-9a6 6 0 0 0 0 12h2"/></svg>
-    </button>
+    <div class="top-action-group" role="group" aria-label="载入">
+      <button class="tb" id="btn-load-audio" title="载入音频，或直接拖入文件">
+        <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+        <span>音频</span>
+      </button>
+      <button class="tb" id="btn-load-lyrics" title="载入歌词：LRC / ELRC / SRT / VTT / TTML / JSON / TXT">
+        <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>
+        <span>歌词</span>
+      </button>
+    </div>
+    <div class="top-action-group subtle" role="group" aria-label="历史">
+      <button class="icon-btn" id="btn-undo" title="撤销 (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 0 12h-2"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-redo" title="重做 (Ctrl+Y)" disabled>
+        <svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12h-9a6 6 0 0 0 0 12h2"/></svg>
+      </button>
+    </div>
     <span class="grow"></span>
     <div class="menu" id="export-wrap">
-      <button class="tb primary" id="btn-export" aria-haspopup="true" aria-expanded="false">
+      <button class="tb primary" id="btn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">
         <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
         <span>导出</span>
         <svg viewBox="0 0 24 24" class="caret"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-      <div class="menu-panel hidden" id="export-menu" role="menu">
-        <div class="menu-group-label">逐字格式</div>
-        <button class="menu-item" data-format="elrc"><span>Enhanced LRC</span><span class="ext">.lrc</span></button>
-        <button class="menu-item" data-format="ttml"><span>TTML 逐字</span><span class="ext">.ttml</span></button>
-        <button class="menu-item" data-format="json"><span>工程 JSON</span><span class="ext">.json</span></button>
-        <div class="menu-group-label">行级格式</div>
-        <button class="menu-item" data-format="lrc"><span>LRC</span><span class="ext">.lrc</span></button>
-        <button class="menu-item" data-format="srt"><span>SRT 字幕</span><span class="ext">.srt</span></button>
-        <button class="menu-item" data-format="vtt"><span>WebVTT</span><span class="ext">.vtt</span></button>
-        <button class="menu-item" data-format="txt"><span>纯文本</span><span class="ext">.txt</span></button>
-        <div class="menu-divider"></div>
-        <button class="menu-item danger" id="btn-clear"><span>清空工程</span></button>
+      <div class="menu-panel hidden" id="export-menu" role="menu" aria-label="导出格式">
+        <div class="menu-group-label" role="presentation">逐字格式</div>
+        <button class="menu-item" role="menuitem" data-format="elrc"><span>Enhanced LRC</span><span class="ext">.lrc</span></button>
+        <button class="menu-item" role="menuitem" data-format="ttml"><span>TTML 逐字</span><span class="ext">.ttml</span></button>
+        <button class="menu-item" role="menuitem" data-format="json"><span>工程 JSON</span><span class="ext">.json</span></button>
+        <div class="menu-group-label" role="presentation">行级格式</div>
+        <button class="menu-item" role="menuitem" data-format="lrc"><span>LRC</span><span class="ext">.lrc</span></button>
+        <button class="menu-item" role="menuitem" data-format="srt"><span>SRT 字幕</span><span class="ext">.srt</span></button>
+        <button class="menu-item" role="menuitem" data-format="vtt"><span>WebVTT</span><span class="ext">.vtt</span></button>
+        <button class="menu-item" role="menuitem" data-format="txt"><span>纯文本</span><span class="ext">.txt</span></button>
+        <div class="menu-divider" role="separator"></div>
+        <button class="menu-item danger" role="menuitem" id="btn-clear"><span>清空工程</span></button>
       </div>
     </div>
-    <button class="icon-btn" id="btn-help" title="快捷键与帮助">?</button>
+    <button class="icon-btn help-btn" id="btn-help" title="快捷键与帮助">?</button>
   </div>
 </header>
 
@@ -74,49 +77,57 @@
 <main>
   <section id="stage">
     <div id="timeline-toolbar">
-      <button class="tb compact" id="btn-add-line" title="在播放头处新增一行 (N)">
+      <button class="tb compact add-line-btn" id="btn-add-line" title="在播放头处新增一行 (N)">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         <span>新增行</span>
       </button>
       <span class="toolbar-hint">拖动边界联动相邻字 · Alt 断开磁吸</span>
       <span class="grow"></span>
-      <button class="tb compact" id="btn-romaji" title="显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）">
-        <b class="kana-mark">あ</b><span>罗马音</span>
-      </button>
-      <button class="icon-btn active" id="btn-lyrics" title="显示 / 隐藏滚动歌词">
-        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h11M4 16h16M4 21h8"/></svg>
-      </button>
-      <button class="tb compact correct-btn" id="btn-correct" title="智能修正逐字时间：按人声起音对齐，锁定字保持不动">
-        <svg viewBox="0 0 24 24"><path d="m4 20 8.5-8.5"/><path d="m13.5 4.5 1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8L9.5 8.5l2.8-1.2z"/><path d="m19 14 .8 1.7L21.5 16l-1.7.8L19 18.5l-.8-1.7L16.5 16l1.7-.3z"/></svg>
-        <span>修正</span>
-      </button>
-      <button class="tb compact review-btn" id="btn-review" hidden title="跳到下一个待确认的字">
-        <span class="review-dot" aria-hidden="true"></span><span>待确认</span><b id="review-count">0</b>
-      </button>
-      <button class="tb compact" id="btn-detect" title="智能识别节拍并生成网格">
-        <b class="beat-mark">♩</b><span>识拍</span>
-      </button>
-      <label class="bpm-field" title="BPM（可手动修正）">
-        <input id="bpm-input" type="number" min="40" max="240" step="0.1" placeholder="BPM" aria-label="BPM">
-        <span>BPM</span>
-      </label>
-      <button class="icon-btn active" id="btn-grid" title="显示 / 隐藏节拍网格">
-        <svg viewBox="0 0 24 24"><path d="M4 4v16M10 4v16M16 4v16M22 4v16"/></svg>
-      </button>
-      <div class="zoom-wrap" title="时间轴缩放 (Ctrl + 滚轮)">
+      <div class="tool-cluster" role="group" aria-label="歌词显示">
+        <button class="tb compact" id="btn-romaji" title="显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）">
+          <b class="kana-mark">あ</b><span>罗马音</span>
+        </button>
+        <button class="icon-btn active" id="btn-lyrics" title="显示 / 隐藏滚动歌词">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h11M4 16h16M4 21h8"/></svg>
+        </button>
+      </div>
+      <div class="tool-cluster correction-cluster" role="group" aria-label="智能修正">
+        <button class="tb compact correct-btn" id="btn-correct" title="智能修正逐字时间：按人声起音对齐，锁定字保持不动">
+          <svg viewBox="0 0 24 24"><path d="m4 20 8.5-8.5"/><path d="m13.5 4.5 1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8L9.5 8.5l2.8-1.2z"/><path d="m19 14 .8 1.7L21.5 16l-1.7.8L19 18.5l-.8-1.7L16.5 16l1.7-.3z"/></svg>
+          <span>修正</span>
+          <i class="status-dot" id="hq-dot" aria-hidden="true"></i>
+        </button>
+        <button class="tb compact review-btn" id="btn-review" hidden title="跳到下一个待确认的字">
+          <span class="review-dot" aria-hidden="true"></span><span>待确认</span><b id="review-count">0</b>
+        </button>
+      </div>
+      <div class="tool-cluster rhythm-cluster" role="group" aria-label="节拍与网格">
+        <button class="tb compact" id="btn-detect" title="智能识别节拍并生成网格">
+          <b class="beat-mark">♩</b><span>识拍</span>
+        </button>
+        <label class="bpm-field" title="BPM（可手动修正）">
+          <input id="bpm-input" type="number" min="40" max="240" step="0.1" placeholder="BPM" aria-label="BPM">
+          <span>BPM</span>
+        </label>
+        <button class="icon-btn active" id="btn-grid" title="显示 / 隐藏节拍网格">
+          <svg viewBox="0 0 24 24"><path d="M4 4v16M10 4v16M16 4v16M22 4v16"/></svg>
+        </button>
+      </div>
+      <div class="tool-cluster zoom-wrap" title="时间轴缩放 (Ctrl + 滚轮)">
         <span class="zoom-caption">缩放</span>
         <button class="icon-btn tiny" id="btn-zoom-out" title="缩小">−</button>
         <input type="range" id="zoom" min="30" max="420" step="1" value="90" aria-label="时间轴缩放">
         <button class="icon-btn tiny" id="btn-zoom-in" title="放大">+</button>
         <span class="zoom-label" id="zoom-label">90</span>
       </div>
-      <span class="sep"></span>
-      <button class="icon-btn active" id="btn-spectrum" title="频谱背景">
-        <svg viewBox="0 0 24 24"><path d="M4 14v-3M8 18V6M12 15v-6M16 19V5M20 13v-2"/></svg>
-      </button>
-      <button class="icon-btn active" id="btn-playhead" title="隐藏大播放头">
-        <svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M8 6h8"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg>
-      </button>
+      <div class="tool-cluster" role="group" aria-label="背景与播放头">
+        <button class="icon-btn active" id="btn-spectrum" title="频谱背景">
+          <svg viewBox="0 0 24 24"><path d="M4 14v-3M8 18V6M12 15v-6M16 19V5M20 13v-2"/></svg>
+        </button>
+        <button class="icon-btn active" id="btn-playhead" title="隐藏大播放头">
+          <svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M8 6h8"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
     </div>
 
     <div id="timeline">
@@ -151,8 +162,12 @@
           <div class="empty-icon">
             <svg viewBox="0 0 24 24"><path d="M4 15V9M8 18V6M12 16V8M16 19V5M20 14v-4"/></svg>
           </div>
-          <h2>拖入音频或歌词开始</h2>
-          <p>MP3 · WAV · OGG · FLAC · M4A　/　LRC · SRT · VTT · TTML · JSON · TXT</p>
+          <h2>拖入文件，开始校准每一字</h2>
+          <p>一条连续时间轴，逐字拖动时长、磁吸边界、点击行试听。</p>
+          <div class="empty-formats" aria-label="支持格式">
+            <span>MP3 · WAV · OGG · FLAC · M4A</span>
+            <span>LRC · SRT · VTT · TTML · JSON · TXT</span>
+          </div>
           <div class="empty-actions">
             <button class="tb primary" id="empty-load-audio">载入音频</button>
             <button class="tb" id="empty-load-lyrics">载入歌词</button>
@@ -300,14 +315,23 @@
 </footer>
 
 <div id="modal-root"></div>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true">
+  <span class="toast-ico" aria-hidden="true">
+    <svg class="ico-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.3v.2"/></svg>
+    <svg class="ico-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+    <svg class="ico-err" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4z"/><path d="M12 9.5v5M12 17.4v.2"/></svg>
+  </span>
+  <span id="toast-msg" class="toast-msg"></span>
+  <span class="toast-progress" aria-hidden="true"></span>
+</div>
 
-<script src="js/formats.js?v=20261215a"></script>
-<script src="js/romaji.js?v=20261215a"></script>
-<script src="js/beat.js?v=20261215a"></script>
-<script src="js/align.js?v=20261215a"></script>
-<script src="js/audio.js?v=20261215a"></script>
-<script src="js/timeline.js?v=20261215a"></script>
-<script src="js/app.js?v=20261215a"></script>
+<script src="js/formats.js?v=20261217a"></script>
+<script src="js/romaji.js?v=20261217a"></script>
+<script src="js/beat.js?v=20261217a"></script>
+<script src="js/align.js?v=20261217a"></script>
+<script src="js/audio.js?v=20261217a"></script>
+<script src="js/timeline.js?v=20261217a"></script>
+<script src="js/ui.js?v=20261217a"></script>
+<script src="js/app.js?v=20261217a"></script>
 </body>
 </html>
