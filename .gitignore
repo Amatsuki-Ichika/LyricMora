@@ -1,0 +1,36 @@
+# Local AI models and caches (large, machine-specific, re-downloadable)
+tools/hq-align/models/
+tools/hq-align/.cache/
+tools/hq-align/__pycache__/
+*.vocals16.npy
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Node / frontend tooling
+node_modules/
+dist/
+playwright-report/
+test-results/
+blob-report/
+.storybook-out/
+
+# Local scratch and evaluation output
+.align-eval/
+*.log
+*.tmp
+.cache/
+
+# Environment and editor files
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
