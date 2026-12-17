@@ -1,0 +1,242 @@
+{
+  "Mono": {
+    "color": {
+      "bg": {
+        "$type": "color",
+        "$value": "#0b0b0c",
+        "$description": "画布"
+      },
+      "bg-elev": {
+        "$type": "color",
+        "$value": "#111112",
+        "$description": "顶栏 / 播放器"
+      },
+      "toolbar": {
+        "$type": "color",
+        "$value": "#0e0e0f",
+        "$description": "工具栏"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": "#171718",
+        "$description": "面板"
+      },
+      "panel2": {
+        "$type": "color",
+        "$value": "#202022",
+        "$description": "浮层"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "#2b2b2e",
+        "$description": "结构线"
+      },
+      "border-strong": {
+        "$type": "color",
+        "$value": "#4a4a4e",
+        "$description": "浮层边界"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#ececec",
+        "$description": "正文"
+      },
+      "text-strong": {
+        "$type": "color",
+        "$value": "#fafafa",
+        "$description": "强调文字"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "#b3b3b3",
+        "$description": "辅助文字"
+      },
+      "faint": {
+        "$type": "color",
+        "$value": "#8d8d91",
+        "$description": "元数据"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "#e8e8e8",
+        "$description": "信号色"
+      },
+      "amber": {
+        "$type": "color",
+        "$value": "#c8c8c8",
+        "$description": "播放 / 提醒"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": "#e2e2e2",
+        "$description": "危险"
+      },
+      "success": {
+        "$type": "color",
+        "$value": "#dedede",
+        "$description": "成功"
+      }
+    },
+    "radius": {
+      "sm": {
+        "$type": "dimension",
+        "$value": "6px"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "8px"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "12px"
+      }
+    },
+    "typography": {
+      "body": {
+        "$type": "fontFamily",
+        "$value": "Segoe UI, Microsoft YaHei, system-ui, sans-serif"
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": "Cascadia Mono, Consolas, monospace"
+      }
+    }
+  },
+  "Signal Desk": {
+    "color": {
+      "bg": {
+        "$type": "color",
+        "$value": "#0a1215",
+        "$description": "画布"
+      },
+      "bg-elev": {
+        "$type": "color",
+        "$value": "#0e181c",
+        "$description": "顶栏 / 播放器"
+      },
+      "toolbar": {
+        "$type": "color",
+        "$value": "#0c161a",
+        "$description": "工具栏"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": "#121f24",
+        "$description": "面板"
+      },
+      "panel2": {
+        "$type": "color",
+        "$value": "#17282e",
+        "$description": "浮层"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "#22353c",
+        "$description": "结构线"
+      },
+      "border-strong": {
+        "$type": "color",
+        "$value": "#3d5660",
+        "$description": "浮层边界"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#edf2ef",
+        "$description": "正文"
+      },
+      "text-strong": {
+        "$type": "color",
+        "$value": "#f7fbf8",
+        "$description": "强调文字"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "#aabbb9",
+        "$description": "辅助文字"
+      },
+      "faint": {
+        "$type": "color",
+        "$value": "#819593",
+        "$description": "元数据"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "#2ec4b6",
+        "$description": "信号色"
+      },
+      "amber": {
+        "$type": "color",
+        "$value": "#f2a65a",
+        "$description": "播放 / 提醒"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": "#ef7075",
+        "$description": "危险"
+      },
+      "success": {
+        "$type": "color",
+        "$value": "#63cf91",
+        "$description": "成功"
+      }
+    },
+    "radius": {
+      "sm": {
+        "$type": "dimension",
+        "$value": "6px"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "8px"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "12px"
+      }
+    },
+    "typography": {
+      "body": {
+        "$type": "fontFamily",
+        "$value": "Segoe UI, Microsoft YaHei, system-ui, sans-serif"
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": "Cascadia Mono, Consolas, monospace"
+      }
+    }
+  },
+  "$themes": [
+    {
+      "name": "灰度先行 Mono",
+      "group": "Theme",
+      "description": "Stage 1 wireframe / hierarchy pass",
+      "isSource": false,
+      "selectedTokenSets": {
+        "Mono": "enabled",
+        "Signal Desk": "disabled"
+      }
+    },
+    {
+      "name": "Signal Desk",
+      "group": "Theme",
+      "description": "Stage 2 colour pass on the same structure",
+      "isSource": true,
+      "selectedTokenSets": {
+        "Mono": "disabled",
+        "Signal Desk": "enabled"
+      }
+    }
+  ],
+  "$metadata": {
+    "tokenSetOrder": [
+      "Mono",
+      "Signal Desk"
+    ],
+    "activeThemes": [
+      "Signal Desk"
+    ],
+    "activeSets": [
+      "Signal Desk"
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+/* =========================================================
+   LyricFlow design tokens — Signal Desk
+   Stage 1 (design process): [data-theme="mono"] is the black-and-white
+   hierarchy pass used for wireframes, Penpot boards and Storybook.
+   Stage 2: :root applies the Signal Desk palette on top of that structure.
+   ========================================================= */
+
+:root {
+  color-scheme: dark;
+
+  /* Stage 2 — Signal Desk palette (petrol neutrals + paper white + signal teal + tape amber) */
+  --bg: #0a1215;
+  --bg-elev: #0e181c;
+  --toolbar: #0c161a;
+  --panel: #121f24;
+  --panel-2: #17282e;
+  --border: #22353c;
+  --border-strong: #3d5660;
+  --border-control: #54737d;
+  --range-track: #263840;
+
+  --text: #edf2ef;
+  --text-strong: #f7fbf8;
+  --text-soft: #ced9d7;
+  --muted: #aabbb9;
+  --faint: #819593;
+
+  --accent: #2ec4b6;
+  --accent-hover: #45d3c5;
+  --accent-pressed: #23a99c;
+  --accent-strong: #23a99c;
+  --accent-soft: rgba(46, 196, 182, 0.12);
+  --accent-border: rgba(46, 196, 182, 0.38);
+  --on-accent: #05201d;
+
+  --amber: #f2a65a;
+  --amber-soft: rgba(242, 166, 90, 0.12);
+  --danger: #ef7075;
+  --danger-soft: rgba(239, 112, 117, 0.12);
+  --success: #63cf91;
+  --success-soft: rgba(99, 207, 145, 0.12);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-fast: 150ms;
+  --dur-panel: 180ms;
+  --dur-modal: 240ms;
+
+  --mono: "Cascadia Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+/* Stage 1 — grayscale-first hierarchy pass. Used by Storybook theme switch,
+   Penpot wireframes and mono design screenshots; never replaces color in prod. */
+[data-theme="mono"] {
+  --bg: #0b0b0c;
+  --bg-elev: #111112;
+  --toolbar: #0e0e0f;
+  --panel: #171718;
+  --panel-2: #202022;
+  --border: #2b2b2e;
+  --border-strong: #4a4a4e;
+  --border-control: #6e6e73;
+  --range-track: #2d2d30;
+
+  --text: #ececec;
+  --text-strong: #fafafa;
+  --text-soft: #d0d0d0;
+  --muted: #b3b3b3;
+  --faint: #8d8d91;
+
+  --accent: #e8e8e8;
+  --accent-hover: #ffffff;
+  --accent-pressed: #cfcfcf;
+  --accent-strong: #cfcfcf;
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent-border: rgba(255, 255, 255, 0.38);
+  --on-accent: #0b0b0c;
+
+  --amber: #c8c8c8;
+  --amber-soft: rgba(255, 255, 255, 0.12);
+  --danger: #e2e2e2;
+  --danger-soft: rgba(255, 255, 255, 0.1);
+  --success: #dedede;
+  --success-soft: rgba(255, 255, 255, 0.1);
+}

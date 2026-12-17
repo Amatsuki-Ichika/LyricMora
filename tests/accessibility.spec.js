@@ -18,6 +18,7 @@ async function runAxe(page) {
 }
 
 async function fresh(page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -25,7 +26,7 @@ async function fresh(page) {
 }
 
 test.describe("Accessibility audit (axe-core)", () => {
-  test("empty, demo, inspector, help, and correction states have no axe violations", async ({ page }) => {
+  test("empty, demo, inspector, sortable, help, correction and preview states have no axe violations", async ({ page }) => {
     await fresh(page);
     expect(await runAxe(page)).toEqual([]);
 
@@ -41,17 +42,28 @@ test.describe("Accessibility audit (axe-core)", () => {
     await expect(page.locator('.modal[role="dialog"]')).toBeVisible();
     expect(await runAxe(page)).toEqual([]);
     await page.keyboard.press("Escape");
-    await expect(page.locator("#modal-root .modal")).toHaveCount(0, { timeout: 2000 });
+    await expect(page.locator(".modal")).toHaveCount(0, { timeout: 2000 });
 
     await page.locator("#btn-correct").click();
     await expect(page.locator('.modal[role="dialog"]')).toBeVisible();
     expect(await runAxe(page)).toEqual([]);
+
+    await page.locator("#corr-run").click();
+    const preview = page.locator(".corr-preview-modal");
+    await expect(preview).toBeVisible({ timeout: 15000 });
+    expect(await runAxe(page)).toEqual([]);
+    await page.getByRole("tab", { name: "位移分布" }).click();
+    await expect(preview.locator("figure svg.recharts-surface")).toBeVisible();
+    expect(await runAxe(page)).toEqual([]);
   });
 
-  test("mobile empty state has no axe violations", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  test("mobile empty state and mobile demo have no axe violations", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     await fresh(page);
+    expect(await runAxe(page)).toEqual([]);
+    await page.locator("#empty-demo").click();
+    await expect(page.locator(".word")).toHaveCount(40);
     expect(await runAxe(page)).toEqual([]);
     await context.close();
   });

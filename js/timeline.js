@@ -30,14 +30,6 @@
     return m + ":" + pad2(s);
   }
 
-  function needsLyricSpace(a, b) {
-    var prev = String(a.text || "").slice(-1);
-    var first = String(b.text || "").charAt(0);
-    var cjk = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/;
-    var attach = /^[\p{P}\p{S}]/u.test(first) || /[\p{P}\p{S}]$/u.test(prev);
-    return !(cjk.test(prev) || cjk.test(first) || attach);
-  }
-
   class Timeline {
     constructor(opts) {
       this.root = document.getElementById("timeline");
@@ -51,13 +43,6 @@
       this.playhead = document.getElementById("playhead");
       this.scanline = document.getElementById("scanline");
       this.lineProgress = document.getElementById("line-progress");
-      this.lyricsHud = document.getElementById("lyrics-hud");
-      this.lhScroll = document.getElementById("lh-scroll");
-      this.lhList = document.getElementById("lh-list");
-      this.lhLineLabel = document.getElementById("lh-line-label");
-      this.lhProgressFill = document.getElementById("lh-progress-fill");
-      this.lhPct = document.getElementById("lh-pct");
-
       this.getState = opts.getState;
       this.getPeaks = opts.getPeaks;
       this.onSeek = opts.onSeek || function () {};
@@ -98,10 +83,6 @@
       this._paneH = 0;
       this._scrollLeft = 0;
       this._maxScroll = 0;
-      this.lyricsLineEls = new Map();
-      this._lyricsSig = "";
-      this._lyricsActiveId = null;
-      this._lyricsShown = false;
       this._hatch = null;
       this._hatchCtx = null;
 
@@ -415,7 +396,6 @@
       this.updateSelection();
       this.requestBg();
       this.updatePlayheadPosition(st.playhead);
-      this.buildLyricsPanel();
       this.syncIndicators(st.playhead);
     }
 
@@ -525,7 +505,6 @@
         return this.lineStart(a) - this.lineStart(b);
       }.bind(this));
       this.layoutLineMarkers();
-      this.buildLyricsPanel();
       this.updateSelection();
       this.updatePlayheadPosition(st.playhead);
       this.syncIndicators(st.playhead);
@@ -621,138 +600,8 @@
     syncIndicators(time) {
       var line = this.findLineAt(time);
       this.updateActiveLine(line);
-      this.updateLyricsPanel(time);
       this.updateScanline(time, line);
       this.updateLineProgress(time, line);
-    }
-
-    buildLyricsPanel() {
-      var st = this.getState();
-      var lines = this.sortedLines || [];
-      var sig = st.romaji ? "r|" : "n|";
-      for (var i = 0; i < lines.length; i++) {
-        sig += lines[i].id + "@" + this.lineStart(lines[i]).toFixed(3) + ":";
-        for (var j = 0; j < lines[i].words.length; j++) {
-          sig += lines[i].words[j].id + "\u0001" + lines[i].words[j].text + "@" + lines[i].words[j].start.toFixed(3) + "|";
-        }
-        sig += ";";
-      }
-      if (sig === this._lyricsSig) return;
-      this._lyricsSig = sig;
-      this._lyricsActiveId = null;
-      this._lyricsShown = false;
-      this.lhList.textContent = "";
-      this.lyricsLineEls.clear();
-
-      var self = this;
-      lines.forEach(function (line) {
-        var words = (line.words || []).filter(function (w) {
-          return String(w.text || "").trim();
-        }).slice().sort(function (a, b) { return a.start - b.start; });
-        if (!words.length) return;
-
-        var lineEl = document.createElement("div");
-        lineEl.className = "lh-line";
-        lineEl.dataset.lineId = line.id;
-
-        var textEl = document.createElement("div");
-        textEl.className = "lh-text";
-        var recWords = [];
-        var prev = null;
-        words.forEach(function (w) {
-          if (prev && needsLyricSpace(prev, w)) textEl.appendChild(document.createTextNode(" "));
-          var span = document.createElement("span");
-          span.className = "lh-word";
-          span.textContent = w.text;
-          span.style.setProperty("--p", "0");
-
-          var romaji = st.romaji && window.JapaneseRomaji ? window.JapaneseRomaji.toRomaji(w.text) : "";
-          var hasKana = /[ぁ-ゖァ-ヺ]/.test(w.text);
-          if (romaji && hasKana) {
-            var ruby = document.createElement("ruby");
-            ruby.className = "lh-ruby";
-            ruby.appendChild(span);
-            var rt = document.createElement("rt");
-            rt.textContent = romaji;
-            ruby.appendChild(rt);
-            textEl.appendChild(ruby);
-          } else {
-            textEl.appendChild(span);
-          }
-
-          recWords.push({ word: w, el: span });
-          prev = w;
-        });
-        lineEl.appendChild(textEl);
-
-        self.lhList.appendChild(lineEl);
-        self.lyricsLineEls.set(line.id, { el: lineEl, words: recWords });
-      });
-
-      this.updateLyricsPanel(st.playhead);
-    }
-
-    updateLyricsPanel(time) {
-      var st = this.getState();
-      var show = !!st.showLyrics && this.lyricsLineEls.size > 0;
-      var display = null;
-      if (show) {
-        var lines = this.sortedLines || [];
-        for (var i = 0; i < lines.length; i++) {
-          if (this.lineStart(lines[i]) <= time + 0.001) display = lines[i];
-          else break;
-        }
-        if (!display) show = false;
-      }
-      this.lyricsHud.classList.toggle("hud-off", !show);
-      if (!show) {
-        this._lyricsShown = false;
-        this._lyricsActiveId = null;
-        return;
-      }
-
-      if (display.id !== this._lyricsActiveId) {
-        this._lyricsActiveId = display.id;
-        this.lyricsLineEls.forEach(function (rec, id) {
-          rec.el.classList.toggle("active", id === display.id);
-        });
-        var n = this.sortedLines.indexOf(display) + 1;
-        this.lhLineLabel.textContent = "第 " + (n || "?") + " 行" + (display.part ? " · " + display.part : "");
-        this.scrollLyricsTo(display);
-      }
-
-      var rec = this.lyricsLineEls.get(display.id);
-      if (!rec) return;
-      for (var k = 0; k < rec.words.length; k++) {
-        var item = rec.words[k];
-        var w = item.word;
-        var dur = w.end - w.start;
-        var p = dur > 0 ? clamp((time - w.start) / dur, 0, 1) : (time >= w.start ? 1 : 0);
-        item.el.style.setProperty("--p", p.toFixed(3));
-      }
-
-      var s = this.lineStart(display);
-      var e = this.lineEnd(display);
-      var pct = e > s ? clamp((time - s) / (e - s), 0, 1) : (time >= s ? 1 : 0);
-      this.lhProgressFill.style.transform = "scaleX(" + Math.max(0, Math.min(1, pct)).toFixed(4) + ")";
-      this.lhPct.textContent = Math.round(pct * 100) + "%";
-    }
-
-    scrollLyricsTo(line) {
-      var rec = this.lyricsLineEls.get(line.id);
-      if (!rec) return;
-      var container = this.lhScroll;
-      var target = rec.el.offsetTop - (container.clientHeight - rec.el.offsetHeight) / 2;
-      if (!this._lyricsShown) {
-        container.scrollTop = target;
-        this._lyricsShown = true;
-      } else {
-        try {
-          container.scrollTo({ top: target, behavior: "smooth" });
-        } catch (e) {
-          container.scrollTop = target;
-        }
-      }
     }
 
     findItemAt(time, line) {
@@ -1138,6 +987,7 @@
     }
 
     drawBackground() {
+      var pal = getPalette();
       var w = this.root.clientWidth;
       var h = this.root.clientHeight;
       if (!w || !h) return;
@@ -1159,11 +1009,11 @@
 
       // ----- 标尺背景 -----
       var rulerGrad = ctx.createLinearGradient(0, 0, 0, RULER_H);
-      rulerGrad.addColorStop(0, "rgba(14, 24, 28, 0.98)");
-      rulerGrad.addColorStop(1, "rgba(10, 18, 21, 0.82)");
+      rulerGrad.addColorStop(0, pal.bgElev(0.98));
+      rulerGrad.addColorStop(1, pal.bg(0.82));
       ctx.fillStyle = rulerGrad;
       ctx.fillRect(0, 0, w, RULER_H);
-      ctx.strokeStyle = "rgba(255,255,255,0.1)";
+      ctx.strokeStyle = pal.text(0.1);
       ctx.beginPath();
       ctx.moveTo(0, RULER_H - 0.5);
       ctx.lineTo(w, RULER_H - 0.5);
@@ -1183,7 +1033,7 @@
       ctx.textBaseline = "alphabetic";
 
       var firstMinor = Math.floor(t0 / minor) * minor;
-      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.strokeStyle = pal.text(0.06);
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (var mt = firstMinor; mt <= t1; mt += minor) {
@@ -1199,19 +1049,19 @@
         var x = tt * zoom - scroll;
         if (x < -30 || x > w + 30) continue;
         var px = Math.round(x) + 0.5;
-        ctx.strokeStyle = "rgba(255,255,255,0.17)";
+        ctx.strokeStyle = pal.text(0.17);
         ctx.beginPath();
         ctx.moveTo(px, RULER_H - 10);
         ctx.lineTo(px, RULER_H);
         ctx.stroke();
 
-        ctx.strokeStyle = "rgba(255,255,255,0.05)";
+        ctx.strokeStyle = pal.text(0.05);
         ctx.beginPath();
         ctx.moveTo(px, RULER_H);
         ctx.lineTo(px, h);
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(226, 234, 231, 0.84)";
+        ctx.fillStyle = pal.text(0.84);
         ctx.fillText(rulerLabel(tt, step), x + 6, 18);
       }
 
@@ -1230,7 +1080,7 @@
           var bx = Math.round(bt * zoom - scroll) + 0.5;
           if (bx < -2 || bx > w + 2) continue;
           var isBar = ((bi % 4) + 4) % 4 === 0;
-          ctx.strokeStyle = isBar ? "rgba(46, 196, 182, 0.22)" : "rgba(46, 196, 182, 0.085)";
+          ctx.strokeStyle = isBar ? pal.accent(0.22) : pal.accent(0.085);
           ctx.lineWidth = isBar ? 1.5 : 1;
           ctx.beginPath();
           ctx.moveTo(bx, RULER_H);
@@ -1243,8 +1093,8 @@
       // 轨道区域
       var laneY = this.laneTop;
       var laneH = this.laneH;
-      ctx.fillStyle = "rgba(255,255,255,0.022)";
-      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.fillStyle = pal.text(0.022);
+      ctx.strokeStyle = pal.text(0.06);
       roundRect(ctx, 0, laneY, w, laneH, 10);
       ctx.fill();
       ctx.stroke();
@@ -1269,7 +1119,7 @@
           ctx.restore();
 
           ctx.save();
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+          ctx.strokeStyle = pal.text(0.09);
           ctx.setLineDash([4, 4]);
           roundRect(ctx, x0 + 0.5, laneY + 4.5, Math.max(1, x1 - x0 - 1), laneH - 9, 7);
           ctx.stroke();
@@ -1279,7 +1129,7 @@
             var gd = gap[1] - gap[0];
             var label = (gap[0] <= 0.01 ? "前奏留白 " : "留白 ") + gd.toFixed(2) + "s";
             ctx.font = "10.5px ui-monospace, SFMono-Regular, Consolas, monospace";
-            ctx.fillStyle = "rgba(196, 210, 207, 0.55)";
+            ctx.fillStyle = pal.text(0.55);
             ctx.textAlign = "center";
             ctx.fillText(label, (x0 + x1) / 2, laneY + laneH / 2 + 3);
             ctx.textAlign = "start";
@@ -1295,9 +1145,9 @@
         var maxUp = Math.max(20, waveCenter - RULER_H - 10);
         var maxDown = Math.max(20, h - waveCenter - 10);
         var waveAmp = Math.min(h * 0.36, 240, maxUp, maxDown);
-        this.drawWaveform(ctx, w, waveCenter - waveAmp, waveAmp * 2, scroll, zoom, peaks.data, peaks.rate);
+        this.drawWaveform(ctx, w, waveCenter - waveAmp, waveAmp * 2, scroll, zoom, peaks.data, peaks.rate, pal);
       } else {
-        ctx.strokeStyle = "rgba(46, 196, 182, 0.14)";
+        ctx.strokeStyle = pal.accent(0.14);
         ctx.setLineDash([5, 6]);
         ctx.beginPath();
         ctx.moveTo(0, laneY + laneH / 2 + 0.5);
@@ -1307,14 +1157,14 @@
       }
     }
 
-    drawWaveform(ctx, w, top, h, scroll, zoom, data, rate) {
+    drawWaveform(ctx, w, top, h, scroll, zoom, data, rate, pal) {
       var center = top + h / 2;
       var amp = Math.min(h / 2 - 8, 220);
       if (amp < 4) amp = 4;
       var grad = ctx.createLinearGradient(0, center - amp, 0, center + amp);
-      grad.addColorStop(0, "rgba(46, 196, 182, 0.085)");
-      grad.addColorStop(0.5, "rgba(46, 196, 182, 0.17)");
-      grad.addColorStop(1, "rgba(46, 196, 182, 0.085)");
+      grad.addColorStop(0, pal.accent(0.085));
+      grad.addColorStop(0.5, pal.accent(0.17));
+      grad.addColorStop(1, pal.accent(0.085));
       ctx.fillStyle = grad;
       for (var x = 0; x < w; x++) {
         var ta = (scroll + x) / zoom;
@@ -1330,7 +1180,7 @@
         var hh = Math.max(0.6, m * amp);
         ctx.fillRect(x, center - hh, 1, hh * 2);
       }
-      ctx.strokeStyle = "rgba(46, 196, 182, 0.17)";
+      ctx.strokeStyle = pal.accent(0.17);
       ctx.beginPath();
       ctx.moveTo(0, center + 0.5);
       ctx.lineTo(w, center + 0.5);
@@ -1375,6 +1225,7 @@
     /* ---------------- 频谱背景 ---------------- */
 
     drawSpectrum(data) {
+      var pal = getPalette();
       var w = this.root.clientWidth;
       var h = this.root.clientHeight;
       if (!w || !h) return;
@@ -1403,9 +1254,9 @@
 
       var n = data.length;
       var grad = ctx.createLinearGradient(0, center - maxH, 0, center + maxH);
-      grad.addColorStop(0, "rgba(46, 196, 182, 0.2)");
-      grad.addColorStop(0.5, "rgba(46, 196, 182, 0.28)");
-      grad.addColorStop(1, "rgba(46, 196, 182, 0.2)");
+      grad.addColorStop(0, pal.accent(0.2));
+      grad.addColorStop(0.5, pal.accent(0.28));
+      grad.addColorStop(1, pal.accent(0.2));
       ctx.fillStyle = grad;
 
       for (var i = 0; i < bars; i++) {
@@ -1471,6 +1322,41 @@
       if (!rec) return null;
       return rec.el.getBoundingClientRect();
     }
+  }
+
+  /* Palette is resolved from semantic CSS variables so the mono design pass
+     and the Signal Desk palette produce matching canvas rendering. */
+  var _paletteCache = { key: "", pal: null };
+  function readRgb(cs, name) {
+    var raw = String(cs.getPropertyValue(name) || "").trim();
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw);
+    if (m) {
+      var h = m[1];
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      return parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16);
+    }
+    var rgb = /^rgba?(([^)]+))$/i.exec(raw);
+    if (rgb) return rgb[1].split(",").slice(0, 3).map(function (x) { return x.trim(); }).join(",");
+    return null;
+  }
+  function getPalette() {
+    var cs = getComputedStyle(document.documentElement);
+    var key = ["--accent", "--amber", "--bg", "--bg-elev", "--text"].map(function (n) { return cs.getPropertyValue(n).trim(); }).join("|");
+    if (_paletteCache.key === key && _paletteCache.pal) return _paletteCache.pal;
+    var rgb = {};
+    ["--accent", "--amber", "--bg", "--bg-elev", "--text"].forEach(function (n) { rgb[n] = readRgb(cs, n); });
+    function make(name) {
+      return function (a) { return rgb[name] ? "rgba(" + rgb[name] + "," + a + ")" : "rgba(255,255,255," + a + ")"; };
+    }
+    var pal = {
+      accent: make("--accent"),
+      amber: make("--amber"),
+      bg: make("--bg"),
+      bgElev: make("--bg-elev"),
+      text: make("--text")
+    };
+    _paletteCache = { key: key, pal: pal };
+    return pal;
   }
 
   function roundRect(ctx, x, y, w, h, r) {

@@ -1,0 +1,249 @@
+import { useRef, useState } from "react";
+import {
+  Metronome,
+  Pause,
+  Play,
+  Repeat2,
+  Square,
+  Volume2,
+  VolumeX
+} from "lucide-react";
+import { useApp } from "@/store";
+import { actions } from "@/app/controller";
+import { clamp, extent, formatClock } from "@/lib/format";
+import { Button } from "./ui/button";
+import { Toggle } from "./ui/toggle";
+import { Slider } from "./ui/slider";
+import { Tip } from "./ui/tooltip";
+import { cn } from "@/lib/utils";
+
+function PlaybackProgress({ playhead, duration }: { playhead: number; duration: number }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const ratio = duration > 0 ? clamp(playhead / duration, 0, 1) : 0;
+
+  const seekFromPointer = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const r = clamp((clientX - rect.left) / rect.width, 0, 1);
+    actions.seekTo(r * Math.max(0, duration));
+  };
+
+  return (
+    <div
+      id="progress"
+      role="slider"
+      tabIndex={0}
+      aria-label="播放进度"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(ratio * 100)}
+      aria-valuetext={formatClock(playhead) + " / " + formatClock(duration)}
+      title="拖拽跳转，或用左右方向键快进快退"
+      data-dragging={dragging ? "true" : "false"}
+      className="group relative flex h-7 min-w-[60px] flex-1 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        draggingRef.current = true;
+        setDragging(true);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        seekFromPointer(e.clientX);
+        (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current) return;
+        e.preventDefault();
+        seekFromPointer(e.clientX);
+      }}
+      onPointerUp={(e) => {
+        if (!draggingRef.current) return;
+        draggingRef.current = false;
+        setDragging(false);
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          /* noop */
+        }
+      }}
+      onPointerCancel={() => {
+        draggingRef.current = false;
+        setDragging(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          e.stopPropagation();
+          const d = (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 5 : 1);
+          actions.seekTo(playhead + d);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.seekTo(0);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.seekTo(duration);
+        }
+      }}
+    >
+      <div ref={trackRef} className="relative h-[5px] w-full overflow-visible rounded-full bg-range-track [container-type:inline-size]">
+        <div
+          className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-accent"
+          style={{ transform: `scaleX(${ratio.toFixed(4)})` }}
+        />
+        <div
+          className={cn(
+            "absolute left-0 top-1/2 size-[11px] rounded-full border-2 border-accent bg-text-strong",
+            dragging && "ring-2 ring-accent/35"
+          )}
+          style={{ transform: `translate(-50%, -50%) translateX(${(ratio * 100).toFixed(3)}cqw)` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function Player() {
+  const playing = useApp((s) => s.playing);
+  const playhead = useApp((s) => s.playhead);
+  const audioReady = useApp((s) => s.audioReady);
+  const audioDuration = useApp((s) => s.audioDuration);
+  const project = useApp((s) => s.project);
+  const loopLine = useApp((s) => s.loopLine);
+  const volume = useApp((s) => s.volume);
+  const muted = useApp((s) => s.muted);
+  const metronome = useApp((s) => s.metronome);
+  const metronomeVolume = useApp((s) => s.metronomeVolume);
+
+  const duration = audioReady ? audioDuration : extent(project);
+  const mutedVisual = muted || volume <= 0.001;
+
+  return (
+    <footer
+      id="player"
+      className="flex h-[62px] flex-none items-center gap-2.5 border-t border-border bg-bg-elev px-2.5 sm:gap-3.5 sm:px-4 md:h-[68px]"
+    >
+      <div className="transport flex flex-none items-center gap-1">
+        <Tip label={playing ? "暂停 (Space)" : "播放 (Space)"}>
+          <Button
+            id="btn-play"
+            variant="primary"
+            size="play"
+            className="icon-control"
+            aria-label={playing ? "暂停" : "播放"}
+            aria-keyshortcuts="Space"
+            onClick={actions.togglePlayback}
+          >
+            {playing ? (
+              <Pause className="size-[18px] fill-current stroke-none" aria-hidden="true" />
+            ) : (
+              <Play className="size-[18px] translate-x-[1px] fill-current stroke-none" aria-hidden="true" />
+            )}
+          </Button>
+        </Tip>
+        <Tip label="停止 (X)">
+          <Button
+            id="btn-stop"
+            variant="ghost"
+            size="icon-sm"
+            className="icon-control"
+            aria-label="停止"
+            aria-keyshortcuts="X"
+            onClick={actions.stopPlayback}
+          >
+            <Square className="size-[14px] fill-current stroke-none" aria-hidden="true" />
+          </Button>
+        </Tip>
+        <Tip label={loopLine ? "关闭循环当前行 (L)" : "循环当前行 (L)"}>
+          <Toggle
+            id="btn-loop-line"
+            size="icon-sm"
+            className="icon-control"
+            pressed={loopLine}
+            onPressedChange={actions.toggleLoopLine}
+            aria-label="循环当前行"
+            aria-keyshortcuts="L"
+          >
+            <Repeat2 aria-hidden="true" />
+          </Toggle>
+        </Tip>
+      </div>
+
+      <div className="time-readout hidden flex-none items-center gap-1.5 font-mono text-[13.5px] tabular-nums sm:flex">
+        <span id="time-current" className="text-text-strong">
+          {formatClock(playhead)}
+        </span>
+        <span className="text-faint" aria-hidden="true">
+          /
+        </span>
+        <span id="time-total" className="text-[12.5px] text-muted">
+          {duration > 0 ? formatClock(duration) : "00:00.00"}
+        </span>
+      </div>
+
+      <PlaybackProgress playhead={playhead} duration={duration} />
+
+      <div
+        className="vol-wrap hidden flex-none items-center gap-1.5 lg:flex"
+        title="逐字节拍器：在每个字/英文词的开始时间点击，音量与音乐独立"
+      >
+        <Tip label={metronome ? "关闭逐字节拍器" : "开启逐字节拍器"}>
+          <Toggle
+            id="btn-metronome"
+            size="icon-sm"
+            className="icon-control"
+            pressed={metronome}
+            onPressedChange={actions.toggleMetronome}
+            aria-label="逐字节拍器"
+          >
+            <Metronome aria-hidden="true" />
+          </Toggle>
+        </Tip>
+        <Slider
+          id="metronome-volume"
+          value={Math.round(metronomeVolume * 100)}
+          min={0}
+          max={100}
+          step={1}
+          onValueChange={(v) => actions.setMetronomeVolume(v / 100)}
+          aria-label="节拍器音量"
+          className="w-[68px] xl:w-[78px]"
+        />
+        <span id="metronome-label" className="w-6 text-right font-mono text-[12px] tabular-nums text-muted">
+          {Math.round(metronomeVolume * 100)}
+        </span>
+      </div>
+
+      <div className="vol-wrap hidden flex-none items-center gap-1.5 md:flex" title="音量 (Ctrl + ↑ / ↓)">
+        <Tip label={mutedVisual ? "取消静音 (M)" : "静音 (M)"}>
+          <Toggle
+            id="btn-mute"
+            size="icon-sm"
+            className="icon-control"
+            pressed={muted}
+            onPressedChange={(pressed) => actions.setMuted(pressed)}
+            aria-label={mutedVisual ? "取消静音" : "静音"}
+            aria-keyshortcuts="M"
+          >
+            {mutedVisual ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+          </Toggle>
+        </Tip>
+        <Slider
+          id="volume"
+          value={Math.round(volume * 100)}
+          min={0}
+          max={100}
+          step={1}
+          onValueChange={(v) => actions.setVolume(v / 100)}
+          aria-label="音量"
+          className="w-[78px] xl:w-[96px]"
+        />
+        <span id="vol-label" className="w-6 text-right font-mono text-[12px] tabular-nums text-muted">
+          {Math.round(volume * 100)}
+        </span>
+      </div>
+    </footer>
+  );
+}

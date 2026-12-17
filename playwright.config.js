@@ -11,6 +11,7 @@ module.exports = defineConfig({
     baseURL: "http://127.0.0.1:8791",
     viewport: { width: 1440, height: 900 },
     headless: true,
+    acceptDownloads: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     launchOptions: {
@@ -18,9 +19,9 @@ module.exports = defineConfig({
     }
   },
   webServer: {
-    command: "python -m http.server 8791 --bind 127.0.0.1",
+    command: "npm run dev",
     url: "http://127.0.0.1:8791/index.html",
     reuseExistingServer: true,
-    timeout: 15000
+    timeout: 30000
   }
 });

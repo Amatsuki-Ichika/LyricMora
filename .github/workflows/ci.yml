@@ -20,15 +20,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install test dependencies
+      - name: Install dependencies
         run: |
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: Check syntax
+      - name: Type-check and syntax-check
         run: |
+          npm run typecheck
           npm run check:js
           python -m py_compile tools/hq-align/engine.py tools/hq-align/server.py
 
-      - name: Run Playwright smoke tests
+      - name: Build single-file frontend
+        run: npm run build
+
+      - name: Build Storybook
+        run: npm run build-storybook
+
+      - name: Run Playwright, axe and file:// build tests
         run: npm run test:ui
