@@ -27,5 +27,5 @@ body:
     attributes:
       label: 约束确认
       options:
-        - label: 我理解本项目需要保持零构建与离线可用
+        - label: 我理解本项目需要保持离线/单文件可用与本地处理
           required: true

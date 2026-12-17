@@ -1,0 +1,355 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens.css";
+@import "./timeline.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elev: var(--bg-elev);
+  --color-toolbar: var(--toolbar);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-control: var(--border-control);
+  --color-range-track: var(--range-track);
+
+  --color-text: var(--text);
+  --color-text-strong: var(--text-strong);
+  --color-text-soft: var(--text-soft);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-on-accent: var(--on-accent);
+
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+
+  /* shadcn/ui semantic aliases */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--panel-2);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--panel-2);
+  --color-secondary-foreground: var(--text-soft);
+  --color-destructive: var(--danger);
+  --color-input: var(--border-control);
+  --color-ring: var(--accent);
+
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+@theme {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  #root {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--faint);
+  }
+  ::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 99px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+    background-clip: padding-box;
+  }
+}
+
+/* Press feedback: every control settles to 97% for 120ms (Emil / Impeccable). */
+@layer base {
+  button:not(:disabled):not(.line-chip) {
+    transition-property: background-color, border-color, color, opacity, transform;
+    transition-duration: 150ms, 150ms, 150ms, 150ms, 120ms;
+    transition-timing-function: ease, ease, ease, ease, cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  button:not(:disabled):not(.line-chip):active {
+    transform: scale(0.97);
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 700;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--text-strong);
+  outline-offset: 2px;
+}
+
+/* Modal surface transitions (one-shot, interruptible via Radix state). */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(4, 10, 12, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal-overlay[data-state="open"] {
+  animation: lf-fade-in 200ms ease both;
+}
+.modal-overlay[data-state="closed"] {
+  animation: lf-fade-out 140ms ease both;
+}
+.modal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 90;
+  translate: -50% -50%;
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(92vh, 860px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+.modal:focus {
+  outline: none;
+}
+.modal[data-state="open"] {
+  animation: lf-dialog-in var(--dur-modal) var(--ease-out) both;
+}
+.modal[data-state="closed"] {
+  animation: lf-dialog-out 160ms var(--ease-out) both;
+}
+.modal.modal-wide {
+  width: min(840px, calc(100vw - 32px));
+}
+.modal.modal-narrow {
+  width: min(460px, calc(100vw - 32px));
+}
+@keyframes lf-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lf-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes lf-dialog-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes lf-dialog-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.97; }
+}
+
+/* Timeline word progress in the HUD uses a CSS variable updated per frame. */
+.hud-word-active {
+  background-image: linear-gradient(
+    90deg,
+    var(--text-strong) calc(var(--p, 0) * 100%),
+    color-mix(in srgb, var(--text) 52%, transparent) calc(var(--p, 0) * 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Range sliders rendered by Radix use these visual primitives. */
+.lf-slider-track {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  flex-grow: 1;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--range-track);
+}
+.lf-slider-range {
+  position: absolute;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.lf-slider-thumb {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: var(--text-strong);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lf-slider-thumb:hover {
+    transform: scale(1.12);
+  }
+}
+.lf-slider-thumb:active {
+  transform: scale(1.22);
+  background: var(--text-strong);
+}
+
+/* Sonner styling is bound to the same semantic tokens. */
+[data-sonner-toaster] {
+  --normal-bg: var(--panel-2);
+  --normal-border: var(--border-strong);
+  --normal-text: var(--text);
+  --success-bg: var(--panel-2);
+  --success-border: var(--accent-border);
+  --success-text: var(--text);
+  --error-bg: var(--panel-2);
+  --error-border: color-mix(in srgb, var(--danger) 55%, transparent);
+  --error-text: var(--text);
+  --border-radius: var(--radius-md);
+  font-family: var(--sans);
+  z-index: 120;
+}
+[data-sonner-toast] {
+  box-shadow: var(--shadow-float);
+}
+[data-sonner-toast][data-type="success"] [data-icon] {
+  color: var(--success);
+}
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--danger);
+}
+[data-sonner-toast][data-type="info"] [data-icon],
+[data-sonner-toast][data-type="loading"] [data-icon] {
+  color: var(--muted);
+}
+
+/* Skip button's transform feedback is only for pressed controls, not links. */
+.line-chip:active {
+  transform: none;
+}
+
+@media (pointer: coarse) {
+  #topbar button,
+  #timeline-toolbar button,
+  #player button,
+  .modal button {
+    min-height: 44px;
+  }
+  #topbar .icon-control,
+  #timeline-toolbar .icon-control,
+  #player .icon-control,
+  .modal .icon-control {
+    min-width: 44px;
+  }
+  .top-action-group,
+  .tool-cluster {
+    height: auto;
+    padding: 3px;
+  }
+  #timeline-toolbar {
+    height: auto;
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  button:not(:disabled):not(.line-chip):active {
+    transform: none !important;
+  }
+  .modal,
+  .modal-overlay {
+    animation: none !important;
+  }
+  .lf-slider-thumb:hover,
+  .lf-slider-thumb:active {
+    transform: none !important;
+  }
+  .skip-link {
+    transition: none;
+  }
+}

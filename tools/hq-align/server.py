@@ -19,6 +19,8 @@ from starlette.concurrency import run_in_threadpool
 from engine import align_file, get_aligner
 
 ROOT = Path(__file__).resolve().parents[2]
+# The frontend is built by Vite into dist/ (single-file offline bundle).
+APP_DIR = ROOT / "dist" if (ROOT / "dist" / "index.html").is_file() else ROOT
 STATE = {"ready": False, "error": None, "device": None}
 
 app = FastAPI(title="LyricFlow HQ Align")
@@ -82,4 +84,4 @@ async def align(audio: UploadFile = File(...), project: str = Form(...)):
             pass
 
 
-app.mount("/", StaticFiles(directory=str(ROOT), html=True), name="app")
+app.mount("/", StaticFiles(directory=str(APP_DIR), html=True), name="app")

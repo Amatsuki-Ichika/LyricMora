@@ -51,3 +51,34 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Frontend stack
+
+The production frontend bundles the following third-party packages. They are
+installed from npm and their full license texts are shipped inside each
+package in `node_modules/`.
+
+| Package / project | License | Usage |
+| --- | --- | --- |
+| [React](https://react.dev) / React DOM | MIT | UI runtime |
+| [Vite](https://vite.dev) | MIT | dev server and single-file production build |
+| [Tailwind CSS](https://tailwindcss.com) + `@tailwindcss/vite` | MIT | utility CSS and design tokens mapping |
+| [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) | MIT | small enter/exit animation utilities |
+| [shadcn/ui](https://ui.shadcn.com) | MIT | component source patterns adapted into `src/components/ui/` |
+| [Radix UI](https://www.radix-ui.com) primitives | MIT | Dialog, AlertDialog, Tooltip, Slider, RadioGroup, Checkbox, Tabs, Toggle, Label, Separator, Slot |
+| [Lucide](https://lucide.dev) (`lucide-react`) | ISC | interface icons (see the Lucide notice above) |
+| [Motion](https://motion.dev) | MIT | inspector, HUD, menu and dialog-supporting motion |
+| [Magic UI](https://magicui.design) | MIT | NumberTicker, BlurFade and BorderBeam adapted in `src/components/magicui/` |
+| [Floating UI](https://floating-ui.com) | MIT | export menu positioning (offset/flip/shift/size) |
+| [Sonner](https://sonner.emilkowal.ski) | MIT | toast notifications |
+| [dnd-kit](https://dndkit.com) | MIT | sortable word-order list in the inspector |
+| [Recharts](https://recharts.org) | MIT | correction shift bar chart |
+| [Storybook](https://storybook.js.org) | MIT | component workshop (development only) |
+| [class-variance-authority](https://cva.style), [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | MIT | component class composition |
+| [@penpot/library](https://www.npmjs.com/package/@penpot/library) | MPL-2.0 | build-time generator for `design/penpot/*.penpot` (not bundled into the app) |
+| [Playwright](https://playwright.dev) + [axe-core](https://github.com/dequelabs/axe-core) | Apache-2.0 / MPL-2.0 | browser and accessibility acceptance tests (development only) |
+
+Magic UI components were copied from `magicuidesign/magicui` and adapted:
+NumberTicker displays its value from React state and honours reduced motion;
+BlurFade drops spatial/filter motion under `prefers-reduced-motion`; BorderBeam
+uses the Signal Desk CSS variables and is hidden under reduced motion.
