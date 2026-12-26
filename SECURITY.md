@@ -1,38 +1,39 @@
-# 安全策略
+# Security Policy
 
-## 支持的版本
+## Supported versions
 
-| 版本 | 支持状态 |
+| Version | Status |
 | --- | --- |
-| 0.1.x（main 分支） | 支持安全修复 |
+| 0.1.x (`main` branch) | Security fixes supported |
 
-## 报告漏洞
+## Reporting a vulnerability
 
-如果你发现安全问题，请不要在公开 Issue 中披露细节。请通过以下方式私下联系维护者：
+If you find a security problem, do not disclose details in a public issue. Contact the maintainers privately:
 
-1. 若仓库托管平台支持私密漏洞报告（GitHub Security Advisory），请优先使用该功能；
-2. 否则通过维护者公开资料中的联系方式报告，并在标题中注明 `[SECURITY]`。
+1. If the repository host supports private vulnerability reporting (GitHub Security → Report a vulnerability / Security Advisory), prefer that channel;
+2. Otherwise contact the maintainers privately through the contact information on their public profile and include `[SECURITY]` in the subject.
 
-请在报告中尽量包含：
+Please include as much of the following as possible:
 
-- 受影响的版本/提交与组件（前端、静态服务、`tools/hq-align`）；
-- 复现步骤与影响范围；
-- 可能的修复建议（如有）。
+- affected version/commit and component (frontend, static server, `tools/hq-align`);
+- reproduction steps and impact;
+- possible fix suggestions, if any.
 
-我们会在确认后尽快回复，并在修复发布后致谢（如你愿意）。
+We will reply as soon as we can confirm the issue, and credit you after a fix is released if you wish.
 
-## 设计上的隐私与安全边界
+## Privacy and security boundaries by design
 
-- **本地处理**：LyricFlow 的前端没有后端账号系统或云同步；浏览器只与本机 `127.0.0.1:8765` 通信（使用本地高精度修正时）。音频与歌词不应被发送到任何外部主机。
-- **构建与依赖**：`npm run build` 把全部前端脚本与样式内联到 `dist/index.html`，不引用远程脚本、字体或图片；npm 依赖仅来自公开包并在构建/开发/测试阶段使用。`tools/hq-align/server.py` 在 `dist/index.html` 存在时直接托管该构建产物。
-- **临时文件**：`tools/hq-align/server.py` 将上传的音频写入系统临时目录，请求结束（无论成功或异常）后在 `finally` 中删除。
-- **缓存与持久化**：人声分离结果缓存在 `tools/hq-align/.cache/`；浏览器会话保存在本机 `localStorage` 与 IndexedDB。清空工程会移除本地音频缓存；如需彻底清除，可手动删除 `.cache/` 并清理站点数据。
-- **本地服务暴露面**：高精度服务默认只绑定 `127.0.0.1`。请勿将其改为 `0.0.0.0` 或通过端口转发暴露到公网/不可信网络。服务端启用了宽松 CORS 以便 `file://` 页面访问，这意味着本机其他网页可能访问该端口；若在共享机器上使用，请在用完后关闭服务。
-- **第三方模型**：模型权重从本地目录加载，不自动联网下载；请从可信来源获取并遵守各自许可。
-- **报告范围**：命令/参数注入、路径穿越、任意文件读写、服务端资源耗尽、导致音频上传到外部站点的依赖或遥测、绕过本地处理约束的缺陷都属于安全问题。
+- **Local processing**: the LyricMora frontend has no backend accounts or cloud sync; browser and desktop builds only talk to the local machine at `127.0.0.1:8765` (when using local high-accuracy correction). Audio and lyrics must never be sent to any external host.
+- **Desktop shell (Electron)**: the privileged `app://lyricmora/` protocol serves only `dist/index.html`; the window enables `contextIsolation` and `sandbox`, disables `nodeIntegration`, blocks in-window navigation and new windows, and terminates the high-accuracy child process started by the shell on `before-quit`. The shell only locates Python and models locally and downloads no network resources.
+- **Build and dependencies**: `npm run build` inlines all frontend scripts and styles into `dist/index.html` without remote scripts, fonts or images; npm dependencies come from public packages and are used at build/dev/test time. `tools/hq-align/server.py` serves the built `dist/index.html` directly when present.
+- **Temporary files**: `tools/hq-align/server.py` writes uploaded audio to the system temp directory and deletes it in `finally` after the request completes (success or failure).
+- **Caches and persistence**: vocal separation results are cached in `tools/hq-align/.cache/`; browser sessions live in local `localStorage` and IndexedDB. Clearing the project removes the local audio cache; to fully clean up, delete `.cache/` and clear site data manually.
+- **Local service exposure**: the high-accuracy service binds to `127.0.0.1` by default. Do not change it to `0.0.0.0` or expose it to public/untrusted networks through port forwarding. The server enables permissive CORS so `file://` pages can reach it, which means other local web pages may be able to access the port; on shared machines, stop the service when finished.
+- **Third-party models**: model weights load from local directories and are never downloaded automatically; obtain them from trusted sources and follow their licenses.
+- **In scope**: command/argument injection, path traversal, arbitrary file read/write, server-side resource exhaustion, dependencies or telemetry that upload audio to external hosts, and defects that bypass the local-processing constraints.
 
-## 不在范围内
+## Out of scope
 
-- 由社区歌词/音频内容本身引起的版权或准确性问题（请按普通 Issue 反馈）；
-- 用户自行把本地服务暴露到公网导致的访问；
-- 未安装系统安全更新的浏览器环境。
+- Copyright or accuracy issues caused by community lyric/audio content itself (report as a normal issue);
+- access resulting from users exposing the local service to public networks;
+- browser environments without installed security updates.

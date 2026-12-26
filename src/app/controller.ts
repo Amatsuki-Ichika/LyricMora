@@ -4,17 +4,17 @@ import { getLegacy } from "../legacy/legacy";
 import { bumpProject, getState, setState } from "../store";
 import type {
   AppState,
-  CorrectionEngine,
   CorrectionOpts,
   CorrectionScope,
-  CorrectionStrength,
   DialogState,
   Line,
+  Locale,
   PreviewData,
   PreviewRow,
   Project,
   Word
 } from "../lib/types";
+import { t as tr, setActiveLocale, LOCALE_KEY } from "../lib/i18n";
 import {
   allWords,
   clamp,
@@ -48,7 +48,6 @@ let clickScheduledKeys = new Set<string>();
 let clickNodes: any[] = [];
 let dragDepth = 0;
 let restoredFromSession = false;
-let alignCache: { buffer: AudioBuffer; analysis: any } | null = null;
 let corrRunning = false;
 let corrCancel = false;
 let hqAbort: AbortController | null = null;
@@ -57,7 +56,7 @@ let pendingCorrection: { result: any; opts: CorrectionOpts; preview: PreviewData
 let booted = false;
 let focusBeforeDialog: HTMLElement | null = null;
 
-const LS_KEY = "lyricflow.session.v1";
+const LS_KEY = "lyricmora.session.v1";
 const hqBase =
   (location.protocol === "http:" || location.protocol === "https:") && location.port === "8765"
     ? ""
@@ -234,12 +233,24 @@ function applyHistory(index: number): void {
 
 function undo(): void {
   if (histIdx > 0) applyHistory(histIdx - 1);
-  else notify("没有可撤销的操作");
+  else notify(tr("Nothing to undo"));
 }
 
 function redo(): void {
   if (histIdx < history.length - 1) applyHistory(histIdx + 1);
-  else notify("没有可重做的操作");
+  else notify(tr("Nothing to redo"));
+}
+
+function setLocale(locale: Locale): void {
+  setActiveLocale(locale);
+  try {
+    localStorage.setItem(LOCALE_KEY, locale);
+  } catch {
+    /* storage may be unavailable */
+  }
+  setState({ locale });
+  timeline?.render();
+  timeline?.refreshAfterTimingChange?.();
 }
 
 function commitAndRender(opts: { render?: boolean; history?: boolean; save?: boolean } = {}): void {
@@ -316,8 +327,6 @@ function saveSession(): void {
         muted: s.muted,
         metronome: s.metronome,
         metronomeVolume: s.metronomeVolume,
-        spectrum: s.spectrum,
-        showPlayhead: s.showPlayhead,
         showLyrics: s.showLyrics,
         romaji: s.romaji,
         bpm: s.bpm,
@@ -362,8 +371,6 @@ function restoreSession(): void {
   patch.muted = !!data.muted;
   if (typeof data.metronome === "boolean") patch.metronome = data.metronome;
   if (isFinite(data.metronomeVolume)) patch.metronomeVolume = clamp(Number(data.metronomeVolume), 0, 1);
-  if (typeof data.spectrum === "boolean") patch.spectrum = data.spectrum;
-  if (typeof data.showPlayhead === "boolean") patch.showPlayhead = data.showPlayhead;
   if (typeof data.showLyrics === "boolean") patch.showLyrics = data.showLyrics;
   if (typeof data.romaji === "boolean") patch.romaji = data.romaji;
   if (typeof data.showGrid === "boolean") patch.showGrid = data.showGrid;
@@ -384,7 +391,7 @@ function openDB(): Promise<IDBDatabase> {
       reject(new Error("no idb"));
       return;
     }
-    const req = indexedDB.open("lyricflow", 1);
+    const req = indexedDB.open("lyricmora", 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains("audio")) db.createObjectStore("audio");
@@ -452,9 +459,8 @@ async function restoreAudio(): Promise<void> {
   }
   if (!rec || !rec.blob) return;
   try {
-    await engine.loadBlob(rec.blob, rec.name || "已恢复音频");
-    const name = rec.name || "已恢复音频";
-    alignCache = null;
+    await engine.loadBlob(rec.blob, rec.name || tr("Restored audio"));
+    const name = rec.name || tr("Restored audio");
     stopTicker();
     setState({
       audioName: name,
@@ -469,7 +475,7 @@ async function restoreAudio(): Promise<void> {
     } else {
       detectBeats(false);
     }
-    notify("已恢复上次的音频", "success", 2000);
+    notify(tr("Restored the previous audio"), "success", 2000);
   } catch {
     clearAudioBlob();
   }
@@ -507,7 +513,6 @@ function tick(): void {
         engine.seek(ls);
         resetClickTrack(ls);
         timeline?.updatePlayhead(ls);
-        if (s.spectrum) timeline?.drawSpectrum(engine.getSpectrum());
         rafId = requestAnimationFrame(tick);
         return;
       }
@@ -517,11 +522,6 @@ function tick(): void {
   setState({ playhead: t });
   scheduleClickTrack(t, t + 1.0);
   timeline?.updatePlayhead(t);
-
-  if (s.spectrum) {
-    const data = engine.getSpectrum();
-    if (data) timeline?.drawSpectrum(data);
-  }
 
   if (engine.ready && t >= engine.duration - 0.015) {
     pausePlayback();
@@ -534,7 +534,7 @@ function tick(): void {
 
 function startPlayback(): void {
   if (!engine.ready) {
-    notify("请先载入音频，或点击「示例」体验");
+    notify(tr("Load audio or try the demo first"));
     return;
   }
   const s = st();
@@ -555,7 +555,6 @@ function pausePlayback(): void {
   stopTicker();
   setState({ playing: false, playhead: t });
   timeline?.updatePlayhead(t);
-  timeline?.clearSpectrum();
   scheduleSave();
 }
 
@@ -570,7 +569,6 @@ function stopPlayback(): void {
   stopTicker();
   setState({ playing: false, playhead: 0 });
   timeline?.updatePlayhead(0);
-  timeline?.clearSpectrum();
   if (timeline) timeline.following = true;
 }
 
@@ -591,7 +589,7 @@ function playLine(lineId: string): void {
   const start = lineStart(line);
   seekTo(start);
   if (!engine.ready) {
-    notify("载入音频后即可从本行开始播放");
+    notify(tr("Load audio before playing from this line"));
     return;
   }
   if (st().playing) {
@@ -694,7 +692,7 @@ function toggleMetronome(): void {
   if (!next) stopClickNodes();
   else if (st().playing) resetClickTrack(engine.getTime());
   scheduleSave();
-  notify(next ? "逐字节拍器：开" : "逐字节拍器：关");
+  notify(next ? tr("Word metronome: on") : tr("Word metronome: off"));
 }
 
 function setMetronomeVolume(v: number): void {
@@ -721,7 +719,7 @@ function setMuted(muted: boolean): void {
 
 function adjustVolume(delta: number): void {
   setVolume(st().volume + delta);
-  notify("音量 " + Math.round(st().volume * 100) + "%", null, 1200);
+  notify(tr("Volume {n}%", { n: Math.round(st().volume * 100) }), null, 1200);
 }
 
 /* =========================================================
@@ -801,7 +799,7 @@ function applyWordText(lineId: string, wordId: string, raw: string): void {
 function splitSelectedWord(): void {
   const rec = currentWord();
   if (!rec) {
-    notify("先选中一个字块");
+    notify(tr("Select a word block first"));
     return;
   }
   const { line, word } = rec;
@@ -857,7 +855,7 @@ function toggleJoinNext(): void {
       sorted[i].end = round3(sorted[i].end + 0.1);
     }
     markManual(sorted.slice(idx + 1));
-    notify("已在两个字之间留出 0.1s", null, 1600);
+    notify(tr("Inserted a 0.1s gap"), null, 1600);
   } else {
     const gap = next.start - word.end;
     for (let j = idx + 1; j < sorted.length; j++) {
@@ -865,7 +863,7 @@ function toggleJoinNext(): void {
       sorted[j].end = round3(sorted[j].end - gap);
     }
     markManual(sorted.slice(idx + 1));
-    notify("已吸附下一字", null, 1600);
+    notify(tr("Snapped the next word"), null, 1600);
   }
   commitAndRender();
 }
@@ -1110,11 +1108,11 @@ function toggleWordLock(): void {
     w.locked = false;
     w.manual = false;
     w.conf = null;
-    notify("已解锁，可被智能修正改动", null, 1700);
+    notify(tr("Unlocked — smart correction can adjust it"), null, 1700);
   } else {
     w.locked = true;
     w.conf = 1;
-    notify("已锁定为锚点，智能修正不会改动", "success", 2000);
+    notify(tr("Locked as an anchor — smart correction will not change it"), "success", 2000);
   }
   commitAndRender({ render: true });
 }
@@ -1136,7 +1134,13 @@ function toggleLineLock(): void {
     }
   });
   commitAndRender({ render: true });
-  notify(allLocked ? "已解锁本行" : "已锁定本行 " + words.length + " 字为锚点", "success", 2200);
+  notify(
+    allLocked
+      ? tr("Line unlocked")
+      : tr("Locked all {count} words in this line as anchors", { count: words.length }),
+    "success",
+    2200
+  );
 }
 
 function reviewNext(): void {
@@ -1151,7 +1155,7 @@ function reviewNext(): void {
   selectWord(next.line.id, next.word.id);
   seekTo(next.word.start);
   timeline?.scrollToTime(next.word.start, 0.34);
-  notify("待确认 " + (nextIdx + 1) + "/" + list.length + " · 拖动微调，或按 K 锁定为锚点", null, 2800);
+  notify(tr("Flagged {i}/{n} · drag to fine-tune, or press K to lock as an anchor", { i: nextIdx + 1, n: list.length }), null, 2800);
 }
 
 function reorderLineWords(lineId: string, activeId: string, overId: string): void {
@@ -1174,7 +1178,7 @@ function reorderLineWords(lineId: string, activeId: string, overId: string): voi
   markManual(next);
   setState({ selection: { lineId: line.id, wordId: moved.id } });
   commitAndRender();
-  notify("已调整字序，时间槽保持连续", null, 1800);
+  notify(tr("Word order updated; timing slots stay continuous"), null, 1800);
 }
 
 function setWordStartValue(value: number): void {
@@ -1234,18 +1238,6 @@ function zoomStep(factor: number): void {
   setZoom(clamp(st().zoom * factor, 30, 420), centerTime, centerX);
 }
 
-function toggleSpectrum(): void {
-  const next = !st().spectrum;
-  setState({ spectrum: next });
-  if (!next) timeline?.clearSpectrum();
-  else if (st().playing) {
-    const data = engine.getSpectrum();
-    if (data) timeline?.drawSpectrum(data);
-  }
-  scheduleSave();
-  notify(next ? "频谱背景已开启" : "频谱背景已关闭");
-}
-
 function toggleLyrics(): void {
   const next = !st().showLyrics;
   setState({ showLyrics: next });
@@ -1258,17 +1250,17 @@ function toggleRomaji(): void {
   setState({ romaji: next, showLyrics: next ? true : st().showLyrics });
   timeline?.render();
   scheduleSave();
-  notify(next ? "罗马音：开（含汉字的词不显示）" : "罗马音：关", null, 2000);
+  notify(next ? tr("Romaji: on (words with kanji are hidden)") : tr("Romaji: off"), null, 2000);
 }
 
 function detectBeats(manual: boolean): void {
   if (st().detecting) return;
   if (!engine.ready) {
-    if (manual) notify("请先载入音频，或手动输入 BPM");
+    if (manual) notify(tr("Load audio first, or enter BPM manually"));
     return;
   }
   setState({ detecting: true });
-  if (manual) notify("正在识别节拍…", null, 1500);
+  if (manual) notify(tr("Detecting tempo…"), null, 1500);
   window.setTimeout(() => {
     let result: any = null;
     try {
@@ -1285,10 +1277,10 @@ function detectBeats(manual: boolean): void {
       });
       timeline?.render();
       scheduleSave();
-      notify("识别到 " + result.bpm.toFixed(1) + " BPM", "success", 2200);
+      notify(tr("Detected {bpm} BPM", { bpm: result.bpm.toFixed(1) }), "success", 2200);
     } else {
       setState({ detecting: false });
-      if (manual) notify("未能识别节拍，可手动输入 BPM", "error", 3000);
+      if (manual) notify(tr("Could not detect tempo; enter BPM manually"), "error", 3000);
     }
   }, 30);
 }
@@ -1309,7 +1301,7 @@ function setBpmValue(value: number): void {
   });
   timeline?.render();
   scheduleSave();
-  notify("BPM 已设置为 " + bpm.toFixed(1), null, 1600);
+  notify(tr("BPM set to {bpm}", { bpm: bpm.toFixed(1) }), null, 1600);
 }
 
 function toggleGrid(): void {
@@ -1322,15 +1314,7 @@ function toggleGrid(): void {
 function toggleLoopLine(): void {
   setState({ loopLine: !st().loopLine });
   scheduleSave();
-  notify(st().loopLine ? "循环当前行：开" : "循环当前行：关");
-}
-
-function togglePlayhead(): void {
-  const next = !st().showPlayhead;
-  setState({ showPlayhead: next });
-  timeline?.updatePlayhead(st().playhead);
-  scheduleSave();
-  notify(next ? "大播放头：显示" : "大播放头：隐藏（使用段内扫描线）", null, 1500);
+  notify(st().loopLine ? tr("Loop current line: on") : tr("Loop current line: off"));
 }
 
 /* =========================================================
@@ -1352,14 +1336,13 @@ function isLyricsFile(file: File): boolean {
 
 async function handleAudioFile(file: File): Promise<void> {
   if (!file) return;
-  notify("正在解码音频…");
+  notify(tr("Decoding audio…"));
   try {
     await engine.loadFile(file);
   } catch (err: any) {
-    notify(err?.message || "音频载入失败", "error", 4200);
+    notify(err?.message || tr("Failed to load audio"), "error", 4200);
     return;
   }
-  alignCache = null;
   stopTicker();
   stopClickNodes();
   const s = st();
@@ -1380,7 +1363,7 @@ async function handleAudioFile(file: File): Promise<void> {
   timeline?.render();
   seekTo(Math.min(st().playhead, engine.duration));
   scheduleSave();
-  notify("已载入音频 · " + formatDurationText(engine.duration), "success");
+  notify(tr("Audio loaded · {duration}", { duration: formatDurationText(engine.duration) }), "success");
   detectBeats(false);
 }
 
@@ -1390,18 +1373,18 @@ async function handleLyricsFile(file: File): Promise<void> {
   try {
     text = await file.text();
   } catch {
-    notify("无法读取歌词文件", "error");
+    notify(tr("Could not read the lyric file"), "error");
     return;
   }
   let parsed: any;
   try {
     parsed = F.parseFile(file.name, text, { duration: engine.duration || 0 });
   } catch (err: any) {
-    notify(err?.message || "歌词解析失败", "error", 4200);
+    notify(err?.message || tr("Lyric parsing failed"), "error", 4200);
     return;
   }
   if (!parsed.lines || !parsed.lines.length) {
-    notify("没有解析到歌词行，请检查文件内容", "error", 4200);
+    notify(tr("No lyric lines parsed — check the file contents"), "error", 4200);
     return;
   }
   applyParsedLyrics(parsed, file.name);
@@ -1450,13 +1433,12 @@ function applyParsedLyrics(parsed: any, fileName: string): void {
 
   const wordCount = allWords(st().project).filter((w) => String(w.text || "").trim()).length;
   notify(
-    "已载入 " +
-      String(parsed.format || "").toUpperCase() +
+    tr("Loaded {lines} lines · {words} words", {
+      lines: st().project.lines.length,
+      words: wordCount
+    }) +
       " · " +
-      st().project.lines.length +
-      " 行 · " +
-      wordCount +
-      " 字",
+      String(parsed.format || "").toUpperCase(),
     "success",
     3600
   );
@@ -1468,95 +1450,97 @@ function demoProject(): Project {
     part: part || "",
     words: entries.map((entry) => ({ id: uid("w"), text: entry[0], start: entry[1], end: entry[2] }))
   });
+  const w = (n: number) => tr("demo.word." + n);
+  const verse = tr("demo.part.verse");
+  const chorus = tr("demo.part.chorus");
   return {
-    title: "示例 · 回声",
-    artist: "LyricFlow",
+    title: tr("demo.title"),
+    artist: "LyricMora",
     lines: [
-      makeLine("主歌", [
-        ["夜色", 0.9, 1.5],
-        ["沿着", 1.5, 2.05],
-        ["窗棂", 2.05, 2.7],
-        ["慢慢", 2.7, 3.25],
-        ["落下", 3.25, 4.0]
+      makeLine(verse, [
+        [w(1), 0.9, 1.5],
+        [w(2), 1.5, 2.05],
+        [w(3), 2.05, 2.7],
+        [w(4), 2.7, 3.25],
+        [w(5), 3.25, 4.0]
       ]),
-      makeLine("主歌", [
-        ["灯火", 4.8, 5.4],
-        ["把", 5.4, 5.75],
-        ["影子", 5.75, 6.4],
-        ["拉得", 6.4, 7.0],
-        ["很长", 7.0, 7.8]
+      makeLine(verse, [
+        [w(6), 4.8, 5.4],
+        [w(7), 5.4, 5.75],
+        [w(8), 5.75, 6.4],
+        [w(9), 6.4, 7.0],
+        [w(10), 7.0, 7.8]
       ]),
-      makeLine("主歌", [
-        ["我把", 8.6, 9.25],
-        ["心事", 9.25, 9.9],
-        ["写进", 9.9, 10.6],
-        ["风里", 10.6, 11.3]
+      makeLine(verse, [
+        [w(11), 8.6, 9.25],
+        [w(12), 9.25, 9.9],
+        [w(13), 9.9, 10.6],
+        [w(14), 10.6, 11.3]
       ]),
-      makeLine("主歌", [
-        ["等", 12.0, 12.35],
-        ["一场", 12.35, 13.0],
-        ["回声", 13.0, 13.65],
-        ["的", 13.65, 13.95],
-        ["应答", 13.95, 14.7]
+      makeLine(verse, [
+        [w(15), 12.0, 12.35],
+        [w(16), 12.35, 13.0],
+        [w(17), 13.0, 13.65],
+        [w(18), 13.65, 13.95],
+        [w(19), 13.95, 14.7]
       ]),
-      makeLine("副歌", [
-        ["就让", 15.6, 16.3],
-        ["旋律", 16.3, 16.95],
-        ["穿过", 16.95, 17.6],
-        ["胸膛", 17.6, 18.4]
+      makeLine(chorus, [
+        [w(20), 15.6, 16.3],
+        [w(21), 16.3, 16.95],
+        [w(22), 16.95, 17.6],
+        [w(23), 17.6, 18.4]
       ]),
-      makeLine("副歌", [
-        ["在", 19.2, 19.55],
-        ["每个", 19.55, 20.2],
-        ["沉默", 20.2, 20.8],
-        ["的", 20.8, 21.1],
-        ["夜晚", 21.1, 21.75],
-        ["发亮", 21.75, 22.6]
+      makeLine(chorus, [
+        [w(24), 19.2, 19.55],
+        [w(25), 19.55, 20.2],
+        [w(26), 20.2, 20.8],
+        [w(27), 20.8, 21.1],
+        [w(28), 21.1, 21.75],
+        [w(29), 21.75, 22.6]
       ]),
-      makeLine("副歌", [
-        ["你", 23.4, 23.75],
-        ["听见了", 23.75, 24.5],
-        ["吗", 24.5, 24.85],
-        ["这", 24.85, 25.15],
-        ["无声", 25.15, 25.8],
-        ["的", 25.8, 26.05],
-        ["歌唱", 26.05, 27.0]
+      makeLine(chorus, [
+        [w(30), 23.4, 23.75],
+        [w(31), 23.75, 24.5],
+        [w(32), 24.5, 24.85],
+        [w(33), 24.85, 25.15],
+        [w(34), 25.15, 25.8],
+        [w(35), 25.8, 26.05],
+        [w(36), 26.05, 27.0]
       ]),
-      makeLine("尾声", [
-        ["在", 27.7, 28.15],
-        ["时间", 28.15, 28.85],
-        ["尽头", 28.85, 29.45],
-        ["回响", 29.45, 29.95]
+      makeLine(tr("demo.part.outro"), [
+        [w(37), 27.7, 28.15],
+        [w(38), 28.15, 28.85],
+        [w(39), 28.85, 29.45],
+        [w(40), 29.45, 29.95]
       ])
     ]
   };
 }
 
 async function loadDemo(): Promise<void> {
-  notify("正在合成示例音轨…");
+  notify(tr("Synthesizing demo track…"));
   await sleep(40);
   try {
     await engine.loadDemo();
   } catch {
-    notify("示例音轨生成失败", "error");
+    notify(tr("Failed to generate the demo track"), "error");
     return;
   }
   try {
-    const demoFile = engine.bufferToWavFile("LyricFlow-samples.wav");
+    const demoFile = engine.bufferToWavFile("LyricMora-samples.wav");
     if (demoFile) saveAudioBlob(demoFile);
   } catch {
     /* ignore persistence failure */
   }
-  alignCache = null;
   stopTicker();
   stopClickNodes();
   const project = demoProject();
   setState({
     project,
-    audioName: "示例音轨 · 合成",
+    audioName: tr("demo.audioName"),
     audioReady: true,
     audioDuration: engine.duration,
-    lyricsName: "示例歌词",
+    lyricsName: tr("demo.lyricsName"),
     bpm: 0,
     beatOffset: 0,
     showGrid: true,
@@ -1570,7 +1554,7 @@ async function loadDemo(): Promise<void> {
   timeline?.scrollToTime(0, 0);
   seekTo(0);
   scheduleSave();
-  notify("示例已就绪：点击行标记即可播放，拖动字块试试", "success", 4200);
+  notify(tr("Demo ready: click a line marker to play, then try dragging a word"), "success", 4200);
   detectBeats(false);
 }
 
@@ -1613,20 +1597,21 @@ function openCorrection(scope: CorrectionScope): void {
   if (corrRunning) return;
   const s = st();
   if (!engine.ready) {
-    notify("智能修正需要音频：请先载入歌曲", "error", 3200);
+    notify(tr("Smart correction needs audio: load a song first"), "error", 3200);
     return;
   }
   if (!s.project.lines.length) {
-    notify("还没有歌词，先载入或新增一行", "error", 2600);
+    notify(tr("No lyrics yet — load or add a line first"), "error", 2600);
     return;
   }
   if (scope === "line" && !currentLine()) {
-    notify("先在时间轴上选中一行", "error", 2200);
+    notify(tr("Select a line on the timeline first"), "error", 2200);
     return;
   }
   setState({ preview: null, previewOpts: null });
   openDialog({ type: "correction", scope });
-  checkHQ(true);
+  hqCheckedAt = 0;
+  void checkHQ(true);
 }
 
 function setCorrProgress(p: number, text?: string): void {
@@ -1657,7 +1642,7 @@ function finishCorrectionCancel(): void {
     corrProgress: null,
     dialog: null
   });
-  notify("已取消修正", null, 1800);
+  notify(tr("Correction cancelled"), null, 1800);
 }
 
 function requestCancelCorrection(): void {
@@ -1669,86 +1654,21 @@ function requestCancelCorrection(): void {
 
 function runCorrection(opts: CorrectionOpts): void {
   if (corrRunning) return;
-  if (opts.engine === "hq" && !st().hqReady) {
-    notify("本地高精度服务未连接：先运行 启动高精度修正.bat", "error", 4200);
+  if (!st().hqReady) {
+    checkHQ(true);
+    notify(tr("Local high-accuracy service is not connected: run 启动高精度修正.bat first"), "error", 4200);
     return;
   }
   corrRunning = true;
   corrCancel = false;
   hqAbort = null;
-  lastCorrStage = "准备音频…";
+  lastCorrStage = tr("Preparing audio…");
   setState({
     corrRunning: true,
     corrCancelling: false,
     corrProgress: { pct: 0.05, text: lastCorrStage }
   });
-  if (opts.engine === "hq") void runHQCorrection(opts);
-  else void runBrowserCorrection(opts);
-}
-
-async function runBrowserCorrection(opts: CorrectionOpts): Promise<void> {
-  const audioBuffer = engine.buffer;
-  const projectRef = st().project;
-  try {
-    let analysis: any;
-    if (alignCache && alignCache.buffer === audioBuffer) {
-      analysis = alignCache.analysis;
-      setCorrProgress(1, "使用已缓存的分析结果");
-      await sleep(60);
-    } else {
-      analysis = await lf.LyricAlign.analyze(audioBuffer, {
-        onProgress: (p: number, text?: string) => {
-          if (!corrCancel) setCorrProgress(p, text || undefined);
-        },
-        shouldCancel: () => corrCancel
-      });
-      if (!analysis) {
-        if (corrCancel) {
-          finishCorrectionCancel();
-          return;
-        }
-        failCorrection("音频太短或无法分析，无法进行修正", 3600);
-        return;
-      }
-      alignCache = { buffer: audioBuffer, analysis };
-    }
-    if (corrCancel) {
-      finishCorrectionCancel();
-      return;
-    }
-    if (engine.buffer !== audioBuffer || st().project !== projectRef) {
-      failCorrection("修正过程中音频或歌词发生了变化，请重新运行", 3600);
-      return;
-    }
-
-    setCorrProgress(1, "对齐字块…");
-    await sleep(20);
-    const result = lf.LyricAlign.plan(projectRef, analysis, {
-      strength: opts.strength,
-      anchorManual: opts.anchorManual,
-      lineIds: opts.scope === "line" && opts.lineId ? [opts.lineId] : null,
-      minConf: 0.5,
-      useLineShift: false
-    });
-    if (!result || !result.updates) throw new Error("没有生成修正结果");
-    if (corrCancel) {
-      finishCorrectionCancel();
-      return;
-    }
-    if (engine.buffer !== audioBuffer || st().project !== projectRef) {
-      failCorrection("修正过程中音频或歌词发生了变化，请重新运行", 3600);
-      return;
-    }
-    corrRunning = false;
-    setState({ corrRunning: false, corrProgress: null });
-    openPreviewFromResult(result, opts);
-  } catch (err: any) {
-    if (corrCancel) {
-      finishCorrectionCancel();
-      return;
-    }
-    failCorrection("修正失败：" + (err && err.message ? err.message : err), 4400);
-  }
+  void runHQCorrection(opts);
 }
 
 async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
@@ -1756,9 +1676,9 @@ async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
   hqAbort = ctrl;
   let timer = 0;
   try {
-    setCorrProgress(0.08, "准备音频…");
-    const file = engine.bufferToWavFile("lyricflow-hq.wav");
-    if (!file) throw new Error("没有可用的音频");
+    setCorrProgress(0.08, tr("Preparing audio…"));
+    const file = engine.bufferToWavFile("lyricmora-hq.wav");
+    if (!file) throw new Error(tr("No usable audio"));
     const project = {
       title: st().project.title,
       lines: (st().project.lines || []).map((line) => ({
@@ -1776,9 +1696,9 @@ async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
     const form = new FormData();
     form.append("audio", file, file.name);
     form.append("project", JSON.stringify(project));
-    setCorrProgress(0.22, "发送到本地高精度引擎…");
+    setCorrProgress(0.22, tr("Sending to the local high-accuracy engine…"));
     timer = window.setTimeout(() => {
-      if (!corrCancel) setCorrProgress(0.55, "分离人声并逐字对齐（首次约 10–30 秒）…");
+      if (!corrCancel) setCorrProgress(0.55, tr("Separating vocals and aligning words (first run ~10–30 s)…"));
     }, 800);
     let res: Response;
     try {
@@ -1797,10 +1717,10 @@ async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
       } catch {
         /* noop */
       }
-      throw new Error((errJson && errJson.error) || "本地服务返回 " + res.status);
+      throw new Error((errJson && errJson.error) || tr("Local service returned {status}", { status: res.status }));
     }
     const result = await res.json();
-    if (!result || !result.updates) throw new Error("没有生成对齐结果");
+    if (!result || !result.updates) throw new Error(tr("No alignment result returned"));
     if (opts.scope === "line" && opts.lineId) {
       result.updates = result.updates.filter((u: any) => u.lineId === opts.lineId);
       result.repeats = (result.repeats || []).filter((r: any) => r.lineId === opts.lineId);
@@ -1810,7 +1730,7 @@ async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
       finishCorrectionCancel();
       return;
     }
-    setCorrProgress(1, "完成");
+    setCorrProgress(1, tr("Done"));
     corrRunning = false;
     hqAbort = null;
     setState({ corrRunning: false, corrProgress: null });
@@ -1821,7 +1741,7 @@ async function runHQCorrection(opts: CorrectionOpts): Promise<void> {
       finishCorrectionCancel();
       return;
     }
-    failCorrection("高精度修正失败：" + (err && err.message ? err.message : err), 5200);
+    failCorrection(tr("High-accuracy correction failed: {msg}", { msg: err && err.message ? err.message : err }), 5200);
   }
 }
 
@@ -1876,7 +1796,7 @@ function buildPreviewData(result: any, opts: CorrectionOpts): PreviewData | null
         lineId,
         kind: "repeat",
         lineNo,
-        text: lineText(line) || "（空行）",
+        text: lineText(line) || tr("Empty line"),
         count: rep.words.length,
         defaultOn,
         maxShiftMs: 0,
@@ -1912,10 +1832,7 @@ function buildPreviewData(result: any, opts: CorrectionOpts): PreviewData | null
       if (it.u.source === "uniform") uniCount++;
     });
     const avgConf = sum / list.length;
-    const defaultOn =
-      result.stats && result.stats.engine === "ctc"
-        ? uniCount === 0 && avgConf >= 0.6 && maxShift <= 0.3
-        : minConf >= 0.55 && maxShift <= 0.3;
+    const defaultOn = uniCount === 0 && avgConf >= 0.6 && maxShift <= 0.3;
     const rowKey = "line:" + lineId;
     const diffs = list.slice(0, 20).map((it, idx) => ({
       key: rowKey + ":" + it.w.id + ":" + idx,
@@ -1930,7 +1847,7 @@ function buildPreviewData(result: any, opts: CorrectionOpts): PreviewData | null
       lineId,
       kind: "line",
       lineNo,
-      text: lineText(line) || "（空行）",
+      text: lineText(line) || tr("Empty line"),
       count: list.length,
       defaultOn,
       maxShiftMs: Math.round(maxShift * 1000),
@@ -1943,10 +1860,8 @@ function buildPreviewData(result: any, opts: CorrectionOpts): PreviewData | null
     });
   });
 
-  const isCtc = result.stats && result.stats.engine === "ctc";
-  const sourceLabel = isCtc
-    ? "本地高精度" + (result.stats.mms ? " · 日语 CTC + 多语种" : " CTC")
-    : "浏览器快速分析";
+  const sourceLabel =
+    tr("Local high accuracy") + (result.stats && result.stats.mms ? tr(" · Japanese CTC + multilingual") : " CTC");
   return {
     sourceLabel,
     changedWords,
@@ -1962,7 +1877,7 @@ function openPreviewFromResult(result: any, opts: CorrectionOpts): void {
   if (!preview) {
     pendingCorrection = null;
     setState({ dialog: null, preview: null, previewOpts: null, corrRunning: false, corrProgress: null });
-    notify("没有检测到需要改动的字", null, 2600);
+    notify(tr("No words needed changes"), null, 2600);
     return;
   }
   pendingCorrection = { result, opts, preview };
@@ -2055,8 +1970,8 @@ function applyPreview(selectedKeys: string[]): void {
   );
   pendingCorrection = null;
   setState({ dialog: null, preview: null, previewOpts: null });
-  if (changed) notify("已应用 " + changed + " 字修正 · Ctrl+Z 撤销", "success", 4200);
-  else notify("没有应用改动", null, 2200);
+  if (changed) notify(tr("Applied {count} word corrections · Ctrl+Z to undo", { count: changed }), "success", 4200);
+  else notify(tr("No changes applied"), null, 2200);
 }
 
 /* =========================================================
@@ -2074,7 +1989,7 @@ function applyLineEditor(lineId: string, text: string): void {
   applyLineText(line, text);
   commitAndRender({ render: true });
   setState({ dialog: null });
-  notify("已更新本行", "success");
+  notify(tr("Line updated"), "success");
 }
 
 function closeLineEditor(): void {
@@ -2109,7 +2024,6 @@ function confirmClear(): void {
   engine.buffer = null;
   engine.peaks = null;
   engine.offset = 0;
-  alignCache = null;
   stopTicker();
   stopClickNodes();
   clearAudioBlob();
@@ -2136,8 +2050,7 @@ function confirmClear(): void {
   }
   timeline?.render();
   timeline?.scrollToTime(0, 0);
-  timeline?.clearSpectrum();
-  notify("工程已清空，按 Ctrl+Z 可找回歌词");
+  notify(tr("Project cleared. Press Ctrl+Z to recover the lyrics"));
 }
 
 function downloadFile(filename: string, content: string, mime?: string): void {
@@ -2154,14 +2067,14 @@ function downloadFile(filename: string, content: string, mime?: string): void {
 
 function doExport(format: string): void {
   if (!st().project.lines.length) {
-    notify("还没有可导出的歌词", "error");
+    notify(tr("No lyrics to export yet"), "error");
     return;
   }
   let result: any;
   try {
     result = F.exportProject(st().project, format);
   } catch (err: any) {
-    notify(err?.message || "导出失败", "error");
+    notify(err?.message || tr("Export failed"), "error");
     return;
   }
   const s = st();
@@ -2170,7 +2083,7 @@ function doExport(format: string): void {
       .replace(/[\\/:*?"<>|]+/g, "-")
       .trim() || "lyrics";
   downloadFile(base + "." + result.extension, result.text, result.mime);
-  notify("已导出 " + result.label, "success");
+  notify(tr("Exported {label}", { label: result.label }), "success");
 }
 
 /* =========================================================
@@ -2205,27 +2118,80 @@ async function onLyricsInputChange(event: { target: HTMLInputElement }): Promise
    Global keyboard & drag/drop
    ========================================================= */
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit"
+]);
+
+const SLIDER_KEYS = new Set([
+  "arrowleft",
+  "arrowright",
+  "arrowup",
+  "arrowdown",
+  "home",
+  "end",
+  "pageup",
+  "pagedown"
+]);
+
+const pointerFocusedControls = new WeakSet<Element>();
+
+function bindFocusModality(): void {
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const control = target?.closest("button, a[href], summary, [role='button']");
+      if (control) pointerFocusedControls.add(control);
+    },
+    true
+  );
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && target.matches(":focus-visible")) pointerFocusedControls.delete(target);
+    },
+    true
+  );
+}
+
 function isTypingTarget(target: EventTarget | null): boolean {
   const t = target as HTMLElement | null;
-  if (!t) return false;
-  const tag = String(t.tagName || "").toLowerCase();
-  return tag === "input" || tag === "textarea" || tag === "select" || !!t.isContentEditable;
+  if (!t || !t.tagName) return false;
+  const tag = t.tagName.toLowerCase();
+  if (tag === "textarea" || tag === "select" || !!t.isContentEditable) return true;
+  if (tag !== "input") return false;
+  const type = String((t as HTMLInputElement).type || "text").toLowerCase();
+  return !NON_TEXT_INPUT_TYPES.has(type);
 }
 
 function onGlobalKeyDown(e: KeyboardEvent): void {
   const s = st();
   if (s.dialog || s.clearConfirm) return;
   const target = e.target as HTMLElement | null;
+  const key = String(e.key || "").toLowerCase();
   if (target && target.closest) {
-    if (target.closest('[role="menu"], [role="listbox"], [role="slider"], [role="tablist"]')) return;
-    if ((e.key === "Enter" || e.key === " ") && target.closest("button, a[href], summary, [role='button']")) {
-      return;
+    if (target.closest('[role="menu"], [role="listbox"], [role="tablist"]')) return;
+    if (target.closest('[role="slider"]') && SLIDER_KEYS.has(key)) return;
+    if (e.key === "Enter" || e.key === " ") {
+      const control = target.closest("button, a[href], summary, [role='button']") as HTMLElement | null;
+      // Keyboard-focused controls keep native Enter/Space activation. A control
+      // left focused by a pointer click must not swallow global shortcuts.
+      if (control && !pointerFocusedControls.has(control)) return;
     }
   }
   if (isTypingTarget(e.target)) return;
 
   const mod = e.ctrlKey || e.metaKey;
-  const key = String(e.key || "").toLowerCase();
 
   if (mod && key === "z") {
     e.preventDefault();
@@ -2278,10 +2244,6 @@ function onGlobalKeyDown(e: KeyboardEvent): void {
     case "m":
       e.preventDefault();
       setMuted(!st().muted);
-      break;
-    case "p":
-      e.preventDefault();
-      togglePlayhead();
       break;
     case "x":
       e.preventDefault();
@@ -2352,7 +2314,7 @@ function bindDragAndDrop(): void {
     const audio = files.find(isAudioFile);
     const lyrics = files.find(isLyricsFile);
     if (!audio && !lyrics) {
-      notify("没有识别到音频或歌词文件", "error");
+      notify(tr("No audio or lyric files recognized"), "error");
       return;
     }
     if (audio) await handleAudioFile(audio);
@@ -2398,7 +2360,6 @@ export function mountTimeline(): any {
         selection: s.selection,
         playhead: s.playhead,
         playing: s.playing,
-        showPlayhead: s.showPlayhead,
         showLyrics: s.showLyrics,
         romaji: s.romaji,
         bpm: s.bpm,
@@ -2438,6 +2399,7 @@ export function mountTimeline(): any {
 export function initController(): void {
   if (booted) return;
   booted = true;
+  setActiveLocale(st().locale);
   restoreSession();
   engine.setVolume(st().muted ? 0 : st().volume);
   engine.setClickVolume(st().metronomeVolume);
@@ -2448,7 +2410,7 @@ export function initController(): void {
   timeline?.render();
   timeline?.updatePlayhead(st().playhead);
 
-  if (restoredFromSession) notify("已恢复上次编辑的歌词", "success", 2000);
+  if (restoredFromSession) notify(tr("Restored the lyrics from your last session"), "success", 2000);
   void restoreAudio();
   void checkHQ();
   window.addEventListener("beforeunload", saveSession);
@@ -2456,6 +2418,7 @@ export function initController(): void {
     if (document.visibilityState === "hidden") saveSession();
   });
   document.addEventListener("keydown", onGlobalKeyDown);
+  bindFocusModality();
   bindDragAndDrop();
   bindTimelineFocusRelease();
 }
@@ -2467,6 +2430,7 @@ export function initController(): void {
 export const actions = {
   init: initController,
   mountTimeline,
+  setLocale,
   pickAudio,
   pickLyrics,
   onAudioInputChange,
@@ -2479,6 +2443,10 @@ export const actions = {
   closeDialog,
   restoreDialogFocus,
   openCorrection,
+  recheckHQ: () => {
+    hqCheckedAt = 0;
+    return checkHQ(true);
+  },
   runCorrection,
   cancelCorrection: requestCancelCorrection,
   applyPreview,
@@ -2497,7 +2465,6 @@ export const actions = {
   setVolume,
   setMuted,
   adjustVolume,
-  toggleSpectrum,
   toggleLyrics,
   toggleRomaji,
   detectBeats,
@@ -2506,7 +2473,6 @@ export const actions = {
   setZoom,
   zoomStep,
   toggleLoopLine,
-  togglePlayhead,
   selectWord,
   selectLine,
   clearSelection,
@@ -2554,5 +2520,5 @@ export function resetUiForTests(): void {
   focusBeforeDialog = null;
 }
 
-export type { CorrectionEngine, CorrectionScope, CorrectionStrength };
+export type { CorrectionScope };
 export { formatClock };

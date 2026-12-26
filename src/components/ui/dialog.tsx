@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/useT";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -21,6 +22,7 @@ export const DialogContent = React.forwardRef<
     showCloseButton?: boolean;
   }
 >(function DialogContent({ className, children, showCloseButton = true, ...props }, ref) {
+  const t = useT();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -28,7 +30,7 @@ export const DialogContent = React.forwardRef<
         {children}
         {showCloseButton ? (
           <DialogPrimitive.Close
-            aria-label="关闭"
+            aria-label={t("Close")}
             data-slot="dialog-close"
             className="icon-control absolute right-3 top-3 inline-flex size-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-white/5 hover:text-text-strong focus-visible:ring-2 focus-visible:ring-accent/60"
           >

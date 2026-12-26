@@ -1,5 +1,6 @@
 import { useApp } from "@/store";
 import { actions } from "@/app/controller";
+import { useT } from "@/lib/useT";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +14,7 @@ import {
 
 export function ClearConfirmDialog() {
   const open = useApp((s) => s.clearConfirm);
+  const t = useT();
   return (
     <AlertDialog
       open={open}
@@ -30,16 +32,16 @@ export function ClearConfirmDialog() {
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>清空当前工程？</AlertDialogTitle>
+          <AlertDialogTitle>{t("Clear the current project?")}</AlertDialogTitle>
         </AlertDialogHeader>
         <div className="px-5 py-4">
           <AlertDialogDescription>
-            将清空歌词、音频与本地缓存。音频会被移除，歌词清空后仍可用 Ctrl+Z 找回。
+            {t("This removes the lyrics, audio and local cache. Audio is deleted; cleared lyrics can still be recovered with Ctrl+Z.")}
           </AlertDialogDescription>
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
-          <AlertDialogAction onClick={actions.confirmClear}>清空工程</AlertDialogAction>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={actions.confirmClear}>{t("Clear project")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

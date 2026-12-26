@@ -1,9 +1,9 @@
 /* =========================================================
-   LyricFlow · 日文假名罗马音
-   规则：
-   - 假名按赫本式转写（含拗音、促音、长音）
-   - 含汉字的词读音不唯一，默认不显示
-   - 支持 "漢字(かんじ)" / "漢字（かんじ）" 这种显式注音
+   LyricMora · Japanese Kana Romaji
+   Rules:
+   - Kana use Hepburn romanization (including digraphs, sokuon and long vowels)
+   - Words containing kanji have ambiguous readings and are hidden by default
+   - Explicit readings such as "漢字(かんじ)" / "漢字（かんじ）" are supported
    ========================================================= */
 (function () {
   "use strict";
@@ -106,11 +106,11 @@
     var t = String(text == null ? "" : text).trim();
     if (!t) return "";
 
-    // 显式注音：漢字(かんじ)
+    // Explicit reading: 漢字(かんじ)
     var reading = t.match(/^(.+?)[（(]([ぁ-んァ-ヶー]+)[)）]$/);
     if (reading) return romanizeKana(reading[2]);
 
-    // 含汉字的词读音不唯一，默认不显示
+    // Kanji words have ambiguous readings and are hidden by default
     if (hasKanji(t)) return "";
 
     return romanizeKana(t);

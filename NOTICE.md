@@ -1,8 +1,29 @@
-# Third-party notices
+# Notices
+
+## LyricMora
+
+LyricMora — Copyright (C) 2026 LyricMora contributors
+
+LyricMora is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version.
+
+LyricMora is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the [`LICENSE`](LICENSE) file for the full text of
+the GNU Affero General Public License v3.0.
+
+The table below lists third-party components used by the project. All of them
+are distributed under licenses compatible with AGPL-3.0-or-later; model
+weights and third-party audio/lyrics are **not** distributed with this
+repository and remain subject to their own licenses.
 
 ## Lucide icons
 
-The interface uses inline SVG icon paths copied from [Lucide](https://lucide.dev) (version 1.94.0), including icons derived from the Feather project. The following license and notice apply to those icon paths.
+The interface uses [Lucide](https://lucide.dev) icons through `lucide-react`
+(version 1.94.0), including icons derived from the Feather project. The
+following license and notice apply to those icons.
 
 Source: https://github.com/lucide-icons/lucide
 
@@ -61,7 +82,8 @@ package in `node_modules/`.
 | Package / project | License | Usage |
 | --- | --- | --- |
 | [React](https://react.dev) / React DOM | MIT | UI runtime |
-| [Vite](https://vite.dev) | MIT | dev server and single-file production build |
+| [Vite](https://vite.dev) + `@vitejs/plugin-react` | MIT | dev server and single-file production build (build-time only) |
+| [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile) | MIT | inlines scripts and styles into the single `dist/index.html` (build-time only) |
 | [Tailwind CSS](https://tailwindcss.com) + `@tailwindcss/vite` | MIT | utility CSS and design tokens mapping |
 | [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) | MIT | small enter/exit animation utilities |
 | [shadcn/ui](https://ui.shadcn.com) | MIT | component source patterns adapted into `src/components/ui/` |
@@ -74,6 +96,7 @@ package in `node_modules/`.
 | [dnd-kit](https://dndkit.com) | MIT | sortable word-order list in the inspector |
 | [Recharts](https://recharts.org) | MIT | correction shift bar chart |
 | [Storybook](https://storybook.js.org) | MIT | component workshop (development only) |
+| [Electron](https://www.electronjs.org) | MIT | desktop shell runtime (packaged Windows app; includes Chromium/Node third-party notices in `LICENSES.chromium.html`) |
 | [class-variance-authority](https://cva.style), [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | MIT | component class composition |
 | [@penpot/library](https://www.npmjs.com/package/@penpot/library) | MPL-2.0 | build-time generator for `design/penpot/*.penpot` (not bundled into the app) |
 | [Playwright](https://playwright.dev) + [axe-core](https://github.com/dequelabs/axe-core) | Apache-2.0 / MPL-2.0 | browser and accessibility acceptance tests (development only) |

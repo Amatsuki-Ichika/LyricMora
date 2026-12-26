@@ -11,6 +11,7 @@ import {
 import { getState, subscribe, useApp } from "@/store";
 import { actions } from "@/app/controller";
 import { clamp, extent, formatClock } from "@/lib/format";
+import { useT } from "@/lib/useT";
 import { Button } from "./ui/button";
 import { Toggle } from "./ui/toggle";
 import { Slider } from "./ui/slider";
@@ -25,6 +26,7 @@ function PlaybackProgress({ duration }: { duration: number }) {
   const playheadRef = useRef(getState().playhead);
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const t = useT();
   const initial = getState().playhead;
   const ratio = duration > 0 ? clamp(initial / duration, 0, 1) : 0;
 
@@ -59,12 +61,12 @@ function PlaybackProgress({ duration }: { duration: number }) {
       id="progress"
       role="slider"
       tabIndex={0}
-      aria-label="播放进度"
+      aria-label={t("Playback progress")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(ratio * 100)}
       aria-valuetext={formatClock(initial) + " / " + formatClock(duration)}
-      title="拖拽跳转，或用左右方向键快进快退"
+      title={t("Drag to seek, or use Left / Right arrow keys")}
       data-dragging={dragging ? "true" : "false"}
       className="group relative flex h-7 min-w-[60px] flex-1 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
       onPointerDown={(e) => {
@@ -165,6 +167,7 @@ export function Player() {
   const muted = useApp((s) => s.muted);
   const metronome = useApp((s) => s.metronome);
   const metronomeVolume = useApp((s) => s.metronomeVolume);
+  const t = useT();
 
   const duration = audioReady ? audioDuration : extent(project);
   const mutedVisual = muted || volume <= 0.001;
@@ -172,16 +175,16 @@ export function Player() {
   return (
     <footer
       id="player"
-      className="flex h-[62px] flex-none items-center gap-2.5 border-t border-border bg-bg-elev px-2.5 sm:gap-3.5 sm:px-4 md:h-[68px]"
+      className="flex h-[62px] flex-none items-center gap-2 border-t border-border bg-bg-elev px-3 sm:gap-3 sm:px-4 md:h-[68px]"
     >
       <div className="transport flex flex-none items-center gap-1">
-        <Tip label={playing ? "暂停 (Space)" : "播放 (Space)"}>
+        <Tip label={playing ? t("Pause (Space)") : t("Play (Space)")}>
           <Button
             id="btn-play"
             variant="primary"
             size="play"
             className="icon-control"
-            aria-label={playing ? "暂停" : "播放"}
+            aria-label={playing ? t("Pause") : t("Play")}
             aria-keyshortcuts="Space"
             onClick={actions.togglePlayback}
           >
@@ -192,27 +195,27 @@ export function Player() {
             )}
           </Button>
         </Tip>
-        <Tip label="停止 (X)">
+        <Tip label={t("Stop (X)")}>
           <Button
             id="btn-stop"
             variant="ghost"
             size="icon-sm"
             className="icon-control"
-            aria-label="停止"
+            aria-label={t("Stop")}
             aria-keyshortcuts="X"
             onClick={actions.stopPlayback}
           >
             <Square className="size-[14px] fill-current stroke-none" aria-hidden="true" />
           </Button>
         </Tip>
-        <Tip label={loopLine ? "关闭循环当前行 (L)" : "循环当前行 (L)"}>
+        <Tip label={loopLine ? t("Turn off loop current line (L)") : t("Loop current line (L)")}>
           <Toggle
             id="btn-loop-line"
             size="icon-sm"
             className="icon-control"
             pressed={loopLine}
             onPressedChange={actions.toggleLoopLine}
-            aria-label="循环当前行"
+            aria-label={t("Loop current line")}
             aria-keyshortcuts="L"
           >
             <Repeat2 aria-hidden="true" />
@@ -226,16 +229,16 @@ export function Player() {
 
       <div
         className="vol-wrap hidden flex-none items-center gap-1.5 lg:flex"
-        title="逐字节拍器：在每个字/英文词的开始时间点击，音量与音乐独立"
+        title={t("Word-by-word metronome: clicks at each word's start; independent volume")}
       >
-        <Tip label={metronome ? "关闭逐字节拍器" : "开启逐字节拍器"}>
+        <Tip label={metronome ? t("Turn off word metronome") : t("Turn on word metronome")}>
           <Toggle
             id="btn-metronome"
             size="icon-sm"
             className="icon-control"
             pressed={metronome}
             onPressedChange={actions.toggleMetronome}
-            aria-label="逐字节拍器"
+            aria-label={t("Word metronome")}
           >
             <Metronome aria-hidden="true" />
           </Toggle>
@@ -247,7 +250,7 @@ export function Player() {
           max={100}
           step={1}
           onValueChange={(v) => actions.setMetronomeVolume(v / 100)}
-          aria-label="节拍器音量"
+          aria-label={t("Metronome volume")}
           className="w-[68px] xl:w-[78px]"
         />
         <span id="metronome-label" className="w-6 text-right font-mono text-[12px] tabular-nums text-muted">
@@ -255,15 +258,15 @@ export function Player() {
         </span>
       </div>
 
-      <div className="vol-wrap hidden flex-none items-center gap-1.5 md:flex" title="音量 (Ctrl + ↑ / ↓)">
-        <Tip label={mutedVisual ? "取消静音 (M)" : "静音 (M)"}>
+      <div className="vol-wrap hidden flex-none items-center gap-1.5 md:flex" title={t("Volume (Ctrl + ↑ / ↓)")}>
+        <Tip label={mutedVisual ? t("Unmute (M)") : t("Mute (M)")}>
           <Toggle
             id="btn-mute"
             size="icon-sm"
             className="icon-control"
             pressed={muted}
             onPressedChange={(pressed) => actions.setMuted(pressed)}
-            aria-label={mutedVisual ? "取消静音" : "静音"}
+            aria-label={mutedVisual ? t("Unmute") : t("Mute")}
             aria-keyshortcuts="M"
           >
             {mutedVisual ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
@@ -276,7 +279,7 @@ export function Player() {
           max={100}
           step={1}
           onValueChange={(v) => actions.setVolume(v / 100)}
-          aria-label="音量"
+          aria-label={t("Volume")}
           className="w-[78px] xl:w-[96px]"
         />
         <span id="vol-label" className="w-6 text-right font-mono text-[12px] tabular-nums text-muted">

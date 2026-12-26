@@ -11,6 +11,7 @@ import {
   lineStart,
   round3
 } from "@/lib/format";
+import { useT } from "@/lib/useT";
 import type { Line, Word } from "@/lib/types";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -126,6 +127,7 @@ export function Inspector() {
   const romaji = useApp((s) => s.romaji);
   const loopLine = useApp((s) => s.loopLine);
   const reduce = useReducedMotion();
+  const t = useT();
 
   const rec = useMemo(() => {
     if (!selection.wordId) return null;
@@ -156,47 +158,48 @@ export function Inspector() {
 
   const lockText = () => {
     if (!word) return "";
-    if (word.locked) return "已锁定";
-    return "锁定时间";
+    if (word.locked) return t("Locked");
+    return t("Lock timing");
   };
   const confInfo = (() => {
     if (!word) return { text: "", cls: "text-muted" };
-    if (word.locked) return { text: "锚点 · 修正时保持不动", cls: "text-accent" };
-    if (word.manual) return { text: "手动校准 · 作为锚点", cls: "text-accent" };
+    if (word.locked) return { text: t("Anchor · unchanged by correction"), cls: "text-accent" };
+    if (word.manual) return { text: t("Manual timing · acts as anchor"), cls: "text-accent" };
     if (word.conf != null && isFinite(Number(word.conf))) {
       const c = Number(word.conf);
+      const pct = Math.round(c * 100);
       return {
-        text: (c < 0.5 ? "待确认 " : "置信度 ") + Math.round(c * 100) + "%",
+        text: c < 0.5 ? t("Flagged {pct}%", { pct }) : t("Confidence {pct}%", { pct }),
         cls: c < 0.7 ? "text-amber" : "text-success"
       };
     }
-    return { text: "未智能修正", cls: "text-muted" };
+    return { text: t("Not corrected yet"), cls: "text-muted" };
   })();
   const lockTip = word?.locked
-    ? "点击解锁（解锁后可被智能修正改动）"
-    : "锁定后智能修正不会改动这个字的时间 (K)";
+    ? t("Click to unlock (smart correction may adjust it)")
+    : t("Lock to keep this word's timing unchanged during correction (K)");
 
   const jr = getLegacy().JapaneseRomaji;
 
   return (
     <motion.aside
       id="inspector"
-      aria-label="属性检查器"
+      aria-label={t("Properties")}
       initial={reduce ? { opacity: 0 } : { opacity: 0, x: 12 }}
       animate={{ opacity: 1, x: 0 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, x: 12 }}
       transition={{ duration: reduce ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
-      className="insp-head-host z-30 flex w-[340px] flex-none flex-col overflow-y-auto border-l border-border bg-bg-elev max-lg:fixed max-lg:bottom-[62px] max-lg:right-0 max-lg:top-16 max-lg:z-40 max-lg:w-[min(340px,92vw)] max-lg:[box-shadow:var(--shadow-float)] md:max-lg:bottom-[68px]"
+      className="insp-head-host absolute inset-y-0 right-0 z-30 flex w-[min(340px,92vw)] flex-none flex-col overflow-y-auto border-l border-border bg-bg-elev shadow-float"
     >
       <div className="insp-head sticky top-0 z-10 flex items-center justify-between border-b border-border bg-bg-elev px-4 py-2">
-        <span className="text-[12px] font-medium tracking-[0.04em] text-faint">属性</span>
-        <Tip label="关闭 (Esc)">
+        <span className="text-[12px] font-medium tracking-[0.04em] text-faint">{t("Properties")}</span>
+        <Tip label={t("Close (Esc)")}>
           <Button
             id="insp-close"
             variant="ghost"
             size="icon-sm"
             className="icon-control"
-            aria-label="关闭"
+            aria-label={t("Close")}
             onClick={actions.clearSelection}
           >
             <X aria-hidden="true" />
@@ -205,75 +208,75 @@ export function Inspector() {
       </div>
 
       {word && rec ? (
-        <section id="insp-word" className="border-b border-border px-4 py-3.5" aria-label="字属性">
+        <section id="insp-word" className="border-b border-border px-4 py-4" aria-label={t("Word properties")}>
           <div className="insp-title mb-3 flex items-center gap-2">
-            <Badge variant="accent">字</Badge>
+            <Badge variant="accent">{t("Word")}</Badge>
             <span id="insp-line-no" className="text-[13px] font-medium text-text-soft">
-              第 {num} 行
+              {t("Line {n}", { n: num })}
             </span>
             <span className="flex-1" />
             <span id="insp-word-index" className="font-mono text-[12px] tabular-nums text-faint">
-              第 {rec.index + 1} / {line.words.length} 字
+              {t("Word {i} / {n}", { i: rec.index + 1, n: line.words.length })}
             </span>
           </div>
 
-          <div className="mb-2.5">
+          <div className="mb-2">
             <Label htmlFor="insp-text" className={wordFieldLabel}>
-              文字
+              {t("Text")}
             </Label>
             <CommitInput
               id="insp-text"
               value={word.text}
-              placeholder="输入歌词文字"
+              placeholder={t("Enter lyric text")}
               spellCheck={false}
               autoComplete="off"
               onCommit={(v) => actions.applyWordText(line.id, word.id, v)}
             />
           </div>
 
-          <div className="mb-2.5 grid grid-cols-2 gap-2">
+          <div className="mb-2 grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor="insp-start" className={wordFieldLabel}>
-                开始 (s)
+                {t("Start (s)")}
               </Label>
               <CommitNumberInput
                 id="insp-start"
                 value={word.start}
                 min={0}
-                ariaLabel="开始时间（秒）"
+                ariaLabel={t("Start time (s)")}
                 onCommit={actions.setWordStartValue}
               />
             </div>
             <div>
               <Label htmlFor="insp-end" className={wordFieldLabel}>
-                结束 (s)
+                {t("End (s)")}
               </Label>
               <CommitNumberInput
                 id="insp-end"
                 value={word.end}
                 min={0}
-                ariaLabel="结束时间（秒）"
+                ariaLabel={t("End time (s)")}
                 onCommit={actions.setWordEndValue}
               />
             </div>
           </div>
           <div className="mb-3">
             <Label htmlFor="insp-dur" className={wordFieldLabel}>
-              时长 (s)
+              {t("Duration (s)")}
             </Label>
             <CommitNumberInput
               id="insp-dur"
               value={Math.max(0, word.end - word.start)}
               min={0.02}
-              ariaLabel="时长（秒）"
+              ariaLabel={t("Duration seconds (s)")}
               onCommit={actions.setWordDurationValue}
             />
           </div>
 
           <div className="btn-row flex gap-1.5">
-            <Tip label="在播放头或中点拆字 (W)">
+            <Tip label={t("Split at playhead or midpoint (W)")}>
               <Button id="btn-split-word" variant="secondary" size="sm" className="flex-1 px-2" onClick={actions.splitSelectedWord}>
-                拆字
+                {t("Split")}
               </Button>
             </Tip>
             <Button
@@ -283,7 +286,7 @@ export function Inspector() {
               className="flex-1 px-2"
               onClick={() => actions.insertWord(true)}
             >
-              前插
+              {t("Insert before")}
             </Button>
             <Button
               id="btn-insert-word-after"
@@ -292,11 +295,11 @@ export function Inspector() {
               className="flex-1 px-2"
               onClick={() => actions.insertWord(false)}
             >
-              后插
+              {t("Insert after")}
             </Button>
           </div>
           <div className="btn-row mt-2 flex gap-1.5">
-            <Tip label="删除并把时长并入相邻字 (Delete)">
+            <Tip label={t("Delete and merge timing into the neighbor (Delete)")}>
               <Button
                 id="btn-del-word-merge"
                 variant="danger"
@@ -304,10 +307,10 @@ export function Inspector() {
                 className="flex-1 px-2"
                 onClick={() => actions.deleteWord("merge")}
               >
-                删除并合并
+                {t("Delete & merge")}
               </Button>
             </Tip>
-            <Tip label="删除，留下幽灵空白">
+            <Tip label={t("Delete and leave an empty gap")}>
               <Button
                 id="btn-del-word-gap"
                 variant="danger-ghost"
@@ -315,7 +318,7 @@ export function Inspector() {
                 className="flex-1 px-2"
                 onClick={() => actions.deleteWord("gap")}
               >
-                留白删除
+                {t("Delete as gap")}
               </Button>
             </Tip>
           </div>
@@ -323,10 +326,10 @@ export function Inspector() {
             <Tip
               label={
                 !nextWord
-                  ? "本行最后一个字没有下一字"
+                  ? t("The last word in this line has no next word")
                   : joined
-                    ? "在选中字与下一字之间留出 0.1s 空白"
-                    : "把下一字及后续字吸附到选中字末尾"
+                    ? t("Insert a 0.1s gap between the selected word and the next")
+                    : t("Snap the next word and everything after it to the selected word's end")
               }
             >
               <Button
@@ -337,7 +340,7 @@ export function Inspector() {
                 disabled={!nextWord}
                 onClick={actions.toggleJoinNext}
               >
-                {joined ? "分离留白" : "吸附下一字"}
+                {joined ? t("Separate gap") : t("Snap next word")}
               </Button>
             </Tip>
           </div>
@@ -364,26 +367,26 @@ export function Inspector() {
         </section>
       ) : null}
 
-      <section id="insp-line" className="px-4 py-3.5" aria-label="行属性">
+      <section id="insp-line" className="px-4 py-4" aria-label={t("Line properties")}>
         <div className="insp-title mb-3 flex items-center gap-2">
-          <Badge>行</Badge>
+          <Badge>{t("Line")}</Badge>
           <span id="insp-line-title" className="text-[13px] font-medium text-text-soft">
-            第 {num} 行
+            {t("Line {n}", { n: num })}
           </span>
           <span className="flex-1" />
           <span id="insp-line-count" className="font-mono text-[12px] tabular-nums text-faint">
-            {line.words.length} 字 · {dur.toFixed(2)}s
+            {t("{count} words · {dur}s", { count: line.words.length, dur: dur.toFixed(2) })}
           </span>
         </div>
 
-        <div className="mb-2.5">
+        <div className="mb-2">
           <Label htmlFor="insp-part" className={wordFieldLabel}>
-            段落标签
+            {t("Section label")}
           </Label>
           <CommitInput
             id="insp-part"
             value={line.part || ""}
-            placeholder="如：主歌 / Chorus"
+            placeholder={t("e.g. Verse / Chorus")}
             autoComplete="off"
             onCommit={actions.setLinePartValue}
           />
@@ -394,7 +397,7 @@ export function Inspector() {
           className="line-preview mt-2 flex flex-wrap items-center gap-x-1 gap-y-1.5 rounded-md border border-border bg-bg/50 p-2.5 text-[14px] leading-relaxed"
         >
           {sorted.length === 0 ? (
-            <span className="text-[12.5px] text-faint">本行还没有字块</span>
+            <span className="text-[12.5px] text-faint">{t("No word blocks in this line yet")}</span>
           ) : (
             sorted.map((w) => {
               const romajiText = romaji && jr ? jr.toRomaji(w.text) : "";
@@ -409,7 +412,7 @@ export function Inspector() {
                     !String(w.text || "").trim() && "opacity-45"
                   )}
                   onClick={() => actions.selectWord(line.id, w.id)}
-                  title={(w.text || "空白占位") + " · " + w.start.toFixed(2) + "s → " + w.end.toFixed(2) + "s"}
+                  title={(w.text || t("Blank slot")) + " · " + w.start.toFixed(2) + "s → " + w.end.toFixed(2) + "s"}
                 >
                   {w.text || "·"}
                 </button>
@@ -427,7 +430,7 @@ export function Inspector() {
           )}
         </div>
 
-        <div className="btn-row mt-2.5 flex gap-1.5">
+        <div className="btn-row mt-2 flex gap-1.5">
           <Button
             id="btn-play-line"
             variant="secondary"
@@ -435,9 +438,9 @@ export function Inspector() {
             className="flex-1 border-accent-border bg-accent-soft px-2 text-accent hover:bg-accent/15 hover:text-accent"
             onClick={() => actions.playLine(line.id)}
           >
-            播放本行
+            {t("Play line")}
           </Button>
-          <Tip label={loopActive ? "关闭循环本行" : "循环播放本行"}>
+          <Tip label={loopActive ? t("Turn off line loop") : t("Loop this line")}>
             <Button
               id="btn-loop-line-insp"
               variant="secondary"
@@ -446,7 +449,7 @@ export function Inspector() {
               aria-pressed={loopActive}
               onClick={actions.toggleLoopLine}
             >
-              循环本行
+              {t("Loop line")}
             </Button>
           </Tip>
         </div>
@@ -454,8 +457,8 @@ export function Inspector() {
           <Tip
             label={
               allLocked
-                ? "解锁本行所有字，允许智能修正改动它们"
-                : "锁定本行所有字，智能修正不会改动它们"
+                ? t("Unlock all words in this line so smart correction can adjust them")
+                : t("Lock all words in this line so smart correction leaves them unchanged")
             }
           >
             <Button
@@ -466,10 +469,10 @@ export function Inspector() {
               aria-pressed={allLocked}
               onClick={actions.toggleLineLock}
             >
-              {allLocked ? "解锁本行" : "锁定本行"}
+              {allLocked ? t("Unlock line") : t("Lock line")}
             </Button>
           </Tip>
-          <Tip label={"只智能修正第 " + num + " 行"}>
+          <Tip label={t("Only correct line {n}", { n: num })}>
             <Button
               id="btn-correct-line"
               variant="secondary"
@@ -477,7 +480,7 @@ export function Inspector() {
               className="flex-1 px-2"
               onClick={() => actions.openCorrection("line")}
             >
-              修正本行
+              {t("Correct line")}
             </Button>
           </Tip>
         </div>
@@ -489,7 +492,7 @@ export function Inspector() {
             className="flex-1 px-2"
             onClick={() => actions.openLineEditor(line.id)}
           >
-            编辑文本…
+            {t("Edit text…")}
           </Button>
           <Button
             id="btn-del-line"
@@ -498,7 +501,7 @@ export function Inspector() {
             className="flex-1 px-2"
             onClick={() => actions.deleteLine(line.id)}
           >
-            删除本行
+            {t("Delete line")}
           </Button>
         </div>
 

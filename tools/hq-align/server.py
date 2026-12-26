@@ -19,22 +19,36 @@ from starlette.concurrency import run_in_threadpool
 from engine import align_file, get_aligner
 
 ROOT = Path(__file__).resolve().parents[2]
-# The frontend is built by Vite into dist/ (single-file offline bundle).
-APP_DIR = ROOT / "dist" if (ROOT / "dist" / "index.html").is_file() else ROOT
+# The frontend is built by Vite into dist/ (single-file offline bundle). Only
+# serve that explicit directory; never fall back to a parent directory, which
+# would expose unrelated files when the service is staged outside the repo.
+DIST_DIR = ROOT / "dist"
+ALLOWED_ORIGINS = [
+    "app://lyricmora",
+    "null",
+    "http://127.0.0.1:8791",
+    "http://localhost:8791",
+    "http://127.0.0.1:8765",
+    "http://localhost:8765",
+]
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 STATE = {"ready": False, "error": None, "device": None}
 
-app = FastAPI(title="LyricFlow HQ Align")
+app = FastAPI(title="LyricMora HQ Align")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"],
 )
 
 
 @app.middleware("http")
-async def private_network(request, call_next):
+async def local_only(request, call_next):
+    host = (request.headers.get("host") or "").split(":")[0].strip("[]").lower()
+    if host not in ALLOWED_HOSTS:
+        return JSONResponse({"error": "forbidden host"}, status_code=403)
     response = await call_next(request)
     response.headers["Access-Control-Allow-Private-Network"] = "true"
     return response
@@ -84,4 +98,5 @@ async def align(audio: UploadFile = File(...), project: str = Form(...)):
             pass
 
 
-app.mount("/", StaticFiles(directory=str(APP_DIR), html=True), name="app")
+if (DIST_DIR / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=str(DIST_DIR), html=True), name="app")

@@ -1,63 +1,67 @@
-# 更新日志
+# Changelog
 
-本项目的显著变更都记录在此文件。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.0] - 2026-12-26
 
-- 修复宽屏（≥1520px）下罗马音按钮因固定 28px 宽度导致文字溢出并压到相邻歌词按钮的问题；工具栏标签/提示语断点调整为 1520px / 1760px。
-- 修复播放时横向滑动卡顿：Canvas 调色板按主题缓存（不再每帧 `getComputedStyle`）、波形改为单路径填充、HUD 与播放器进度改为 `store.subscribe` 直写 DOM 避免逐帧 React 重渲染、滚动期间禁用字块/行标签 hover 过渡。
-- 重做配色为“整个页面黑白为主色、其他颜色只作强调”：移除石油青底与绿色/青色信号色，改用中性黑白灰底 + 纸白主强调 + 琥珀/珊瑚红/钢蓝状态强调。
+First public release of LyricMora, a local-first per-word lyric timing editor for the browser and Windows desktop.
 
 ### Added
 
-- **四步工具栈全量落地**：React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + shadcn/ui 风格组件（基于 Radix UI）+ lucide-react；新增 `src/` 架构（`store.ts`、`app/controller.ts`、`components/`、`components/ui/`、`components/magicui/`、`components/dialogs/`、`stories/`）与 `vite-plugin-singlefile` 单文件构建，`npm run build` 产出的 `dist/index.html` 仍可直接以 `file://` 打开。
-- **视觉/动效库**：Motion（检查器、三行 HUD 行切换、导出菜单 origin 动画）、Magic UI 改编组件（NumberTicker / BlurFade / BorderBeam，均适配 reduced-motion）、Floating UI（导出菜单 `offset/flip/shift/size` 防溢出 + 键盘菜单导航）、Sonner（Token 化 Toast，弹窗打开时移到右上角）、dnd-kit（检查器“字序”列表，鼠标/键盘重排并重排时间槽）、Recharts（修正预览「位移分布」柱状图 + 300ms 参考线）。
-- **三行歌词预览 HUD**：`src/components/LyricsHud.tsx` 固定显示上一行 / 当前行 / 下一行，位于工具栏与时间轴之间的普通流式区域（桌面 126px、移动 114px），不再浮动覆盖任何控件；保留逐字点亮与日文 ruby；隐藏时时间轴直接顶到工具栏下方。
-- **Penpot 原型与设计令牌**：`design/penpot/` 使用官方 `@penpot/library` 生成可导入的 `lyricflow-prototype.penpot`（3 页 / 13 画板：纯灰度 Mono、Signal Desk 黑白主色定稿、Tokens）与 DTCG `lyricflow.tokens.json`；`npm run design:penpot` 可重新生成。
-- **Storybook 11**：`.storybook/` + `src/stories/`（Foundations 灰度→彩色对照、LyricsHud 四种状态、EmptyState、Controls/ExportMenu、SortableWordOrder、CorrectionShiftChart、PreviewDialog）；工具栏可切换 `Mono · 灰度先行` 与 `Color · Signal Desk`。
-- **纯灰度校验 → 黑白主色定稿流程**：`src/styles/tokens.css` 新增 `[data-theme="mono"]` 令牌；时间轴 CSS 与 Canvas 颜色全部改读语义令牌；设计截图 `design/screens/desktop-mono.png` / `desktop-color.png`。
-- **验收扩充**：Playwright/axe 测试共 21 项，新增三行 HUD 几何断言（桌面/检查器/移动端不遮挡）、dnd-kit 字序键盘重排、导出菜单视口防溢出与真实文件下载、Radix Slider、Toast 状态、宽屏工具栏按钮内容完整/不重叠、播放时时间码与进度/HUD 直写 DOM 更新、`tests/build.spec.js`（`file://` 单文件自包含与无外部请求）；axe 审计覆盖 sortable / preview / 图表 / mobile-demo，零违规。
-- **本地服务与启动脚本**：`tools/hq-align/server.py` 在存在 `dist/index.html` 时直接托管构建产物；`启动高精度修正.bat` 缺少构建产物时先执行 `npm run build`，然后打开 `dist/index.html`。
+- **Desktop app (Electron)**: new `desktop/` (`main.cjs`, `preload.cjs`, `scripts/package.mjs`, `assets/` icons, `package.json`), root `启动 LyricMora.bat`, and `npm run desktop` / `desktop:package` scripts. The desktop app loads the single-file frontend through the secure `app://lyricmora/` protocol, uses `titleBarStyle: "hidden"` + `titleBarOverlay` for a dark integrated title bar (no white system titlebar; `DesktopTitleBar` File / View / Help menus and native window buttons, menu actions forwarded through whitelisted preload IPC), single instance, window-state memory and a save-as export dialog; app/taskbar icon and web top-bar/favicon share the Lucide `AudioLines` cobalt brand mark; on launch it finds an available Python and starts the local high-accuracy service hidden in the background, stopping it on exit, and the editor still opens normally without Python. Native desktop dialogs follow the interface language through `desktop:locale` IPC.
+- **Bilingual interface (English / Simplified Chinese)**: new `src/lib/i18n.ts` dictionary, `useT()` hook and `window.LyricMoraI18n` bridge for legacy engines; every toolbar, menu, dialog, toast, tooltip, aria label, desktop title bar, native desktop dialog and the built-in demo project is localized. First launch follows the browser/system language, the top-bar language button switches at runtime, and the choice persists in `localStorage` (`lyricmora.locale`).
+- **One continuous timeline**: all lines share a single timeline with drag-to-resize word blocks, default boundary snapping (`Alt` breaks snapping), line dividers, ghost gaps, click-line audition, word splitting, and dedicated visibility/hit handling for ultra-short words (`narrow` / `micro` / `tiny`).
+- **Three-line lyric preview HUD**: `src/components/LyricsHud.tsx` always shows previous / current / next line in flow between the toolbar and timeline (126px desktop, 114px mobile) instead of floating over controls; keeps per-word lighting and Japanese ruby; when hidden the timeline moves directly under the toolbar.
+- **Editing tools and formats**: inspector with word/line properties and overlays that do not shift the page; dnd-kit word-order list; BPM detection and beat grid; word-by-word metronome with independent volume; multi-format import/export (LRC / ELRC / SRT / VTT / TTML / JSON / TXT); Japanese romaji for unambiguous words; local session persistence (`localStorage` + IndexedDB audio cache) and drag-and-drop loading.
+- **Local high-accuracy smart correction**: Demucs vocal separation + Japanese Wav2Vec2 CTC + multilingual MMS_FA + onset/noise evidence, run by the local service in `tools/hq-align` on `127.0.0.1:8765`. Includes preview-before-apply per line, whole-line and token-repeat expansion, line-end VAD silence trimming, global offset estimation, locked/manual anchors preserved verbatim, and a Recharts shift chart in the preview.
+- **Full four-step tool stack**: React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + shadcn/ui-style components (Radix UI) + lucide-react; new `src/` architecture (`store.ts`, `app/controller.ts`, `components/`, `components/ui/`, `components/magicui/`, `components/dialogs/`, `stories/`) and `vite-plugin-singlefile` single-file build; `npm run build` produces a `dist/index.html` that opens directly via `file://`.
+- **Visual/motion libraries**: Motion (inspector, HUD line switching, export menu origin animation), adapted Magic UI components (NumberTicker / BlurFade / BorderBeam, all reduced-motion aware), Floating UI (export menu `offset/flip/shift/size` collision handling + keyboard navigation), Sonner (tokenized toasts moved to top-right while dialogs are open), dnd-kit (inspector word-order list, mouse/keyboard reorder with timing-slot reassignment), Recharts (correction preview shift bar chart + 300ms reference line).
+- **Penpot prototype and design tokens**: `design/penpot/` uses the official `@penpot/library` to generate importable `lyricmora-prototype.penpot` (3 pages / 13 boards: grayscale Mono, Signal Desk final, Tokens) and DTCG `lyricmora.tokens.json`; `npm run design:penpot` regenerates them from the same palette and font stacks as `src/styles/tokens.css`.
+- **Storybook 11**: `.storybook/` + `src/stories/` (Foundations grayscale → color comparison, LyricsHud four states, EmptyState, Controls/ExportMenu, SortableWordOrder, CorrectionShiftChart, PreviewDialog); toolbar switches `Mono · grayscale first` and `Color · Signal Desk`.
+- **Grayscale validation → final palette flow**: `[data-theme="mono"]` tokens in `src/styles/tokens.css`; timeline CSS and Canvas colors read semantic tokens; design screenshots `design/screens/desktop-mono.png` / `desktop-color.png`.
+- **Documentation and release format**: English-first documentation with additional `README.zh-CN.md`, centered README header (language switch below the icon/title, five standard-colour flat-square info badges, two two-tone `for-the-badge` download buttons), short `RELEASE_NOTES.md`, and `docs/RELEASE.md` specifying the release-page format (download buttons first, short Added / Fixed / Changed bullets, full changelog link last); `design/github-preview/build.mjs` (`npm run mock:github`) renders a light/dark-following local preview of the README and Release pages.
+- **Open-source and repository governance files**: `SUPPORT.md`, `RELEASE_NOTES.md`, `docs/RELEASE.md`, `.editorconfig`, `.github/dependabot.yml`; CI adds least-privilege permissions, concurrency cancellation, manual dispatch and a timeout; issue/PR templates and all docs translated to English.
+- **Expanded acceptance**: 28 Playwright/axe tests covering right-aligned top-bar actions; shortcuts after pointer-focused controls/sliders; inspector overlay not changing page geometry; three-line HUD geometry (desktop/inspector/mobile non-overlap); dnd-kit word-order keyboard reorder; export menu viewport containment and real download; Radix Slider; toast state; wide-toolbar content fit; live playback timecode/progress/HUD DOM updates; bilingual UI switching and English default; `tests/build.spec.js` (`file://` single-file self-containment and no external requests); axe audits cover sortable / preview / chart / mobile-demo with zero violations.
+- **Local service and launchers**: `tools/hq-align/server.py` serves the built artifact directly when `dist/index.html` exists; `启动高精度修正.bat` validates Python dependencies and starts the packaged desktop app or local service; `启动 LyricMora.bat` starts the packaged desktop app or falls back to the offline web build.
+
+### Fixed
+
+- Fixed `启动高精度修正.bat` failing with `No module named uvicorn` when the default Python lacks dependencies: it now resolves Python through `LYRICMORA_PYTHON` → project `.venv` → `tools/hq-align/.venv` → `tools/hq-align/python-path.txt` → `python` and validates `uvicorn / fastapi / multipart` before starting, printing a clear install hint on failure; if a packaged desktop app exists it starts the desktop app (which manages the local service in the background).
+- Hardened the local HQ service: static hosting only mounts when an explicit `dist/index.html` exists (never a parent directory), CORS accepts only local app/dev origins, and requests with a non-loopback `Host` header are rejected.
+- Fixed Canvas keeping the previous theme palette after switching `data-theme="mono"`: `Timeline` observes `data-theme` with `MutationObserver` and repaints backgrounds/waveform so grayscale screenshots stay in sync with the color theme.
+- Fixed the top-bar action area (Load audio / Load lyrics / Undo / Redo / Export / Language / Help) sitting next to the project name on wide screens instead of aligning to the right edge.
+- Fixed global shortcuts failing after a pointer click left focus on a button or slider: only keyboard-focused (`:focus-visible`) buttons keep native Enter/Space activation; pointer-left focus no longer swallows Space/Enter/letter shortcuts; a focused `role="slider"` keeps only arrow / Home / End / PageUp / PageDown keys while all other shortcuts still work.
+- Fixed opening the inspector shrinking the stage and shifting the three-line HUD, timeline and scroll position: the inspector is now an overlay drawer on the right of the timeline region; opening/closing does not change the geometry of top bar, toolbar, HUD, timeline or player.
+- Fixed the wide-screen romaji button text overflowing into neighboring lyrics controls; toolbar label/hint breakpoints are now 900px / 1080px / 1760px and responsive labels stay visible on medium desktop widths.
+- Fixed horizontal-scroll jank during playback: Canvas palette is cached per theme (no per-frame `getComputedStyle`), waveform is drawn as one path, HUD and player progress write DOM through `store.subscribe` to avoid per-frame React re-renders, and word/line-chip hover transitions are disabled while scrolling.
+- Fixed TXT export using the startup locale label after switching languages (labels are now translated at export time).
+- Alignment fixes: `p.h.` lines 15 and 37 missing `注×5` / `キ×5` token repeats are detected and expanded automatically; the long silence after `体内を喰フ` on line 36 is trimmed from about 18 seconds to the actual vocal end (about 1.9 seconds); line-end over-stretching affecting adjacent lines is fixed; manual/locked anchors keep their start/end times verbatim; disagreeing acoustic candidates use consensus fusion to avoid start jumps.
 
 ### Changed
 
-- **按四个设计 skill 审阅结果重做前端（Signal Desk / Operate 模式）**：最终配色为黑白主色 + 少量强调色——中性黑白灰中性面（`#0b0b0c` / `#111112` / `#171718` / `#202022`）+ 纸白正文与主强调 `#f2f2f2` + 琥珀 `#e8aa5f`（播放/提醒）+ 珊瑚红 `#e66d76`（危险）+ 钢蓝 `#9cbfef`（就绪），不使用绿色；移除紫蓝强调色、展示字体 Bahnschrift、径向光晕、装饰性玻璃模糊、发光描边与过冲弹簧曲线。
-- 统一系统 UI 无衬线字体承担全部界面角色；等宽字体仅用于时间码/标尺/测量值并启用 `tabular-nums`。
-- 全部字符型按钮图标替换为 Lucide（现由 `lucide-react` 提供）；新增 `NOTICE.md` 许可声明。
-- 空状态按 onboarding 五要素重构：价值说明、格式清单、主次操作、视觉锚点（BlurFade + BorderBeam）与“查看快捷键与操作说明”入口。
-- 动效规范化：按钮按下 `scale(.97)` 120ms；Radix Tooltip 首个延迟 380ms、相邻 450ms 内即时无动画；导出菜单 180/120ms 按触发点缩放（键盘打开跳过动画）；弹窗 240/160ms 居中进出；检查器/HUD 180/120ms；Sonner Toast；进度条改用 `transform: scaleX()` / `cqw`；hover 位移动画仅在精细指针启用；`prefers-reduced-motion` 保留颜色/透明度反馈并移除位移。
-- 可访问性：skip link、恢复页面缩放、`h1/h2/h3` 层级、`aria-modal` 与标题关联、焦点循环/恢复、按钮原生 Enter/Space 激活、进度条 `role="slider"`、可滚动弹窗正文/字序列表可聚焦、`pointer: coarse` 下 44px 目标；axe-core 全部审计状态零违规。
-- 文档同步新架构与四步工具栈：`README.md`、`AGENTS.md`、`CLAUDE.md`、`DESIGN.md`、`docs/ARCHITECTURE.md`、`docs/UI_SKILLS.md`、`CONTRIBUTING.md`、`SECURITY.md`、`NOTICE.md`、`.github/workflows/ci.yml` 与 issue 模板。
-- 新增 `design/penpot/README.md`、`components.json`、`tsconfig.json`、`vite.config.mts`。
+- **Lower responsive text breakpoints so button text no longer disappears when the window narrows slightly**: toolbar labels (Add line / Romaji / Correct / Flagged / Detect) now appear from ≥900px instead of ≥1520px, the Zoom caption from ≥1080px, zoom controls from ≥768px instead of ≥1024px (slider narrows to 72px on compact desktops); top-bar Audio / Lyrics labels appear from ≥640px instead of ≥1024px. Below 900px the toolbar stays icon-only with no horizontal overflow.
+- **Smart correction keeps only the local high-accuracy path**: removed the browser quick aligner, `CorrectionEngine` / `CorrectionStrength`, the three strength levels and engine selection; the correction dialog always uses local high accuracy and shows connection status (Connected / Not connected / Checking…), disables Start correction when disconnected and offers Check again; preview source label and progress copy are local high accuracy only. Tests mock `127.0.0.1:8765` `/api/ping` and `/api/align` through Playwright routes.
+- **Removed spectrum background**: deleted the toolbar Spectrum background toggle, `#fx-canvas`, `Timeline.drawSpectrum/clearSpectrum`, `AudioEngine` AnalyserNode and `getSpectrum()`, plus the `spectrum` state, persistence field and playback-loop draw calls.
+- **Removed the big-playhead toggle**: deleted the toolbar show/hide big-playhead button, the `P` shortcut, the `showPlayhead` state and persistence field; the big playhead is always visible and cannot be turned off.
+- **Rolled back the multi-accent palette and re-optimized with chris-skills (de-ai-ui)**: color-cast-free charcoal surfaces (`#0b0b0c` / `#111112` / `#0e0e0f` / `#171719` / `#222225`, low-contrast neutral structure lines); the accent is a **single cobalt `--accent #5b8cff`** used only for primary buttons, active/selected, focus, progress bars and the current lyric (≤5% area), with semantic colors lowered to amber `#d4a15f`, dusty rose `#d9828c` and sage `#7fb8a3`; timeline words, waveform and canvas grid return to neutral surfaces, keeping cobalt only for selection/playing state and beat bar lines; sung HUD words light up cobalt via `--p`. Tightened spacing per de-ai-ui (top bar/toolbar 16px padding, empty-state card `p-5 sm:p-6`, inspector `px-4 py-4`, player `gap-2 sm:gap-3`), unified Lucide 1.5px icons, refined Recharts bars (`maxBarSize=20`, 4px radius, faint grid, cobalt/neutral/amber states) and upgraded the local modern sans-serif stack with `tabular-nums`.
+- **Renamed the project to LyricMora**: brand, page title, package name (`lyricmora`), docs, export tag `[by:LyricMora]`, demo filenames, local session key `lyricmora.session.v1`, IndexedDB database `lyricmora`, environment variable `LYRICMORA_PYTHON`, FastAPI title and Penpot prototype/token filenames (`lyricmora-prototype.penpot` / `lyricmora.tokens.json`) all updated.
+- **Relicensed from MIT to GNU AGPL v3.0 or later (`AGPL-3.0-or-later`)**: replaced `LICENSE` with the full AGPL-3.0 text and updated the license wording in `package.json`, `NOTICE.md`, `README.md` and `CONTRIBUTING.md`; contributions are licensed inbound=outbound under `AGPL-3.0-or-later`.
+- Cleaned local information and test residue from the repository: removed tracking of unused `p.h.ctc-preview.lrc` / `Telephone.ctc-preview.lrc` (lyric previews and audio added to `.gitignore`); `启动高精度修正.bat` and `AGENTS.md` no longer hard-code a local Python path and use auto-detection or `LYRICMORA_PYTHON`; fixed `.claude/launch.json` to use `npm run dev`.
+- **Redid the frontend after reviewing four design skills (Signal Desk / Operate mode)**: established tokens → Tailwind `@theme inline` → shadcn/ui-style components → Storybook → Playwright/axe; removed display font Bahnschrift, radial glow, decorative glass blur, glowing borders and overshoot spring curves; final palette follows the de-ai-ui entry above.
+- One system sans-serif family covers all UI roles; monospace is only for timecodes/ruler/measurements with `tabular-nums`.
+- Replaced all text-glyph button icons with Lucide (`lucide-react`); added `NOTICE.md` license notices.
+- Rebuilt the empty state around the five onboarding elements: value statement, format list, primary/secondary actions, visual anchor (BlurFade + BorderBeam) and “View keyboard shortcuts & help” entry.
+- Standardized motion: button press `scale(.97)` 120ms; Radix Tooltip first delay 380ms with instant hand-off within 450ms with no animation; export menu 180/120ms scaling from the trigger point (keyboard open skips animation); dialogs 240/160ms centered; inspector/HUD 180/120ms; Sonner toast; progress bars use `transform: scaleX()` / `cqw`; hover translate only on fine pointers; `prefers-reduced-motion` keeps color/opacity feedback and removes movement.
+- Accessibility: skip link, restored page zoom, `h1/h2/h3` hierarchy, `aria-modal` with labelled titles, focus loop/restore, native Enter/Space button activation, `role="slider"` progress, focusable scrollable dialog bodies/word-order list, 44px targets under `pointer: coarse`; zero axe-core violations in all audited states.
+- Docs synced with the new architecture and four-step stack: `README.md`, `README.zh-CN.md`, `AGENTS.md`, `CLAUDE.md`, `DESIGN.md`, `docs/ARCHITECTURE.md`, `docs/HQ_ALIGN.md`, `docs/UI_SKILLS.md`, `docs/RELEASE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE.md`, `.github/workflows/ci.yml` and issue templates.
+- Added `design/penpot/README.md`, `components.json`, `tsconfig.json`, `vite.config.mts`.
 
 ### Removed
 
-- 移除原零构建界面文件 `js/app.js`、`js/ui.js`、`css/style.css`；旧引擎 `js/formats.js`、`romaji.js`、`beat.js`、`align.js`、`audio.js`、`timeline.js` 保留并打包进单文件产物。
-- `timeline.js` 内置的 HUD 渲染与 `app.js` / `ui.js` 的自定义 Toast/Tooltip/导出菜单逻辑由 React 组件与上述库取代。
-
-## [0.1.0] - 2026-12-17
-
-首个纳入版本管理的基线版本。
-
-### Added
-
-- 单条连续时间轴的逐字歌词编辑器：逐字拖动时长、默认磁吸边界与 `Alt` 独立拖动、行分隔线、幽灵空白、点击行试听。
-- 超短字可见性处理（`narrow` / `micro` / `tiny` 状态与专用拖拽手柄）。
-- AMLL 风格逐字滚动悬浮歌词 HUD，可切换大播放头 / 段内扫描线。
-- 多格式导入导出：LRC / ELRC / SRT / VTT / TTML / JSON / TXT。
-- 日文罗马音显示（含多读音汉字的词不显示）、BPM 识别与节拍网格、背景频谱与音量控制、逐字节拍器（独立音量）。
-- 浏览器端快速智能修正与本地高精度修正引擎（Demucs 人声分离、日语 Wav2Vec2 CTC、多语种 MMS_FA、自相似重复检测、全局偏移与锚点保护）。
-- 智能修正预览与应用流程：逐行勾选、整句重复展开、单字重复展开、`Ctrl+Z` 整体撤销。
-- 高精度引擎第二遍处理：行尾人声活动检测（VAD）裁剪长静音；单字重复通过“起音峰链 + 辅音噪声证据”检测并自动展开。
-- 本地会话持久化（`localStorage` + IndexedDB 音频缓存）与文件拖放。
-- 社区与工程文档：`README`、`CONTRIBUTING`、`CODE_OF_CONDUCT`、`SECURITY`、`docs/ARCHITECTURE.md`、`docs/HQ_ALIGN.md`、`AGENTS.md`、`CLAUDE.md`。
-
-### Fixed
-
-- `p.h.` 第 15、37 行未写入 LRC 的 `注×5`、`キ×5` 单字重复现可自动检测并展开。
-- `p.h.` 第 36 行 `体内を喰フ` 后长静音被错误拉伸成约 18 秒的问题，现按真实人声结束裁剪（约 1.9 秒）。
-- 行尾长静音误拉伸影响相邻行（如第 18 行“空”尾音）的问题。
-- 手动/锁定锚点被输出覆盖结束时间的问题，现原样保留起止时间。
-- 多候选声学结果不一致导致的偶发起点跳变（声学共识融合）。
+- Removed the browser quick aligner `js/align.js` and the `LyricAlign` import from `src/legacy/legacy.ts`; legacy engines keep `formats.js`, `romaji.js`, `beat.js`, `audio.js`, `timeline.js`.
+- Removed spectrum background UI, canvas and audio analyser; removed the big-playhead toggle and shortcut.
+- Removed the original zero-build UI files `js/app.js`, `js/ui.js`, `css/style.css`.
+- Replaced the built-in HUD rendering in `timeline.js` and the custom Toast/Tooltip/export-menu logic in `app.js` / `ui.js` with React components and the libraries above.
+- Removed stale `design/screens/storybook-foundations.png` and `design/screens/storybook-hud.png` screenshots and generated local preview artifacts from version control (`design/github-preview/index.html` is regenerated by `npm run mock:github`).

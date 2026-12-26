@@ -1,48 +1,50 @@
-# 本地高精度逐字对齐引擎
+# Local High-Accuracy Per-Word Alignment Engine
 
-`tools/hq-align` 是 LyricFlow 的可选本地后端：把用户上传的 WAV 和当前工程歌词发给 FastAPI 服务，在本机完成人声分离与逐字对齐，返回每个字的建议起止时间及检测到的重复。**任何音频/歌词数据都不会离开本机。**
+`tools/hq-align` is LyricMora's local high-accuracy backend (the only smart-correction engine; it requires the local service to run): it sends the user's WAV and the current project lyrics to a FastAPI service, performs vocal separation and per-word alignment on this machine, and returns suggested start/end times for every word plus detected repeats. **No audio or lyric data ever leaves this machine.**
 
-## 1. 目录与模型
+## 1. Layout and models
 
 ```text
 tools/hq-align/
-├── server.py               # FastAPI: /api/ping, /api/align, 静态文件挂载
-├── engine.py               # 对齐核心
-├── requirements.txt        # Python 依赖
-├── models/                 # 不入库，需要手动放置
-│   ├── ja-ctc/             # Wav2Vec2 日语 CTC（transformers 格式）
-│   ├── demucs/             # htdemucs（htdemucs.yaml + 955717e8-8726e21a.th）
+├── server.py               # FastAPI: /api/ping, /api/align, static file mount
+├── engine.py               # alignment core
+├── requirements.txt        # Python dependencies
+├── models/                 # not tracked; place manually
+│   ├── ja-ctc/             # Wav2Vec2 Japanese CTC (transformers format)
+│   ├── demucs/             # htdemucs (htdemucs.yaml + 955717e8-8726e21a.th)
 │   └── mms/
-│       └── checkpoints/model.pt   # Meta MMS_FA 多语种强制对齐模型
-└── .cache/                 # 不入库，按音频哈希缓存人声 16k 波形 .npy
+│       └── checkpoints/model.pt   # Meta MMS_FA multilingual forced-alignment model
+└── .cache/                 # not tracked; 16k vocal waveforms as .npy keyed by audio hash
 ```
 
-Python 依赖版本参考 `requirements.txt`（开发环境为 Python 3.12 + torch 2.14 cu126；无 CUDA 时自动回退 CPU，但 Demucs 与推理会明显变慢）。
+See `requirements.txt` for Python dependency versions (development environment: Python 3.12 + torch 2.14 cu126; without CUDA it falls back to CPU, but Demucs and inference get noticeably slower).
 
-模型获取提示（需遵循各模型原始许可）：
+Model notes (follow each model's original license):
 
-- `ja-ctc`：日语 Wav2Vec2 CTC 模型（transformers 目录结构）。
-- `demucs`：`htdemucs` 权重与 YAML。
-- `mms`：`torchaudio` MMS_FA 对应 checkpoint（`model.pt`，由 `torchaudio.pipelines.MMS_FA` 结构加载）。
+- `ja-ctc`: Japanese Wav2Vec2 CTC model (transformers directory layout).
+- `demucs`: `htdemucs` weights and YAML.
+- `mms`: checkpoint for `torchaudio` MMS_FA (`model.pt`, loaded with the `torchaudio.pipelines.MMS_FA` structure).
 
-## 2. 服务接口
+## 2. Service API
 
-启动：
+Start:
 
 ```powershell
 cd tools/hq-align
 python -m uvicorn server:app --host 127.0.0.1 --port 8765
 ```
 
-| 方法 | 路径 | 说明 |
+The desktop app (Electron) automatically finds a Python environment in this order: `LYRICMORA_PYTHON` → `config.json` `python` → `python-path.txt` → `hqDir/.venv` → project `.venv` → `py -3.12` / `py -3` / `python` / `python3`, and starts the service in the background, stopping it on exit. Without a complete Python environment the desktop app still opens and edits lyrics, but **Correct** shows that the local high-accuracy service is not connected (the dialog offers **Check again**). `启动高精度修正.bat` uses its own order — `LYRICMORA_PYTHON` → project `.venv` → `tools/hq-align/.venv` → `tools/hq-align/python-path.txt` → `python` — and validates that `uvicorn / fastapi / multipart` import before starting, avoiding `No module named uvicorn`. The packaged desktop app reads optional `{"python": "…", "hqDir": "…"}` from `%APPDATA%\LyricMora\config.json`, or discovers code and models from a sibling `tools/hq-align` next to the repository/extracted directory; when the bundled sources are staged under `%APPDATA%\LyricMora\hq-align`, place models in `%APPDATA%\LyricMora\hq-align\models`.
+
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/ping` | 返回 `{ok, error, device}`；`ok` 表示模型已加载。 |
-| `POST` | `/api/align` | `multipart/form-data`：`audio`（WAV 文件）+ `project`（JSON 字符串）。返回 `{updates, repeats, stats, engine}`。 |
-| `GET` | `/` | 以仓库根目录为静态目录挂载前端页面。 |
+| `GET` | `/api/ping` | Returns `{ok, error, device}`; `ok` means models are loaded. |
+| `POST` | `/api/align` | `multipart/form-data`: `audio` (WAV file) + `project` (JSON string). Returns `{updates, repeats, stats, engine}`. |
+| `GET` | `/` | Serves the frontend page from the explicit `dist/` directory when `dist/index.html` exists (no static fallback otherwise). |
 
-`project` 只需包含 `lines[].words[]` 的 `{id, text, start, end, locked?, manual?}`；前端会把当前 AudioBuffer 转成 16-bit WAV 再上传。服务端将上传内容写入系统临时目录，请求结束后在 `finally` 中删除。
+`project` only needs `lines[].words[]` with `{id, text, start, end, locked?, manual?}`; the frontend converts the current AudioBuffer to 16-bit WAV before uploading. The server writes uploads to the system temp directory and deletes them in `finally` after the request.
 
-### 返回结构
+### Response structure
 
 ```jsonc
 {
@@ -62,7 +64,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8765
   "repeats": [
     {
       "lineId": "l_...",
-      "kind": "tokens",       // 或省略表示整句重复
+      "kind": "tokens",       // omitted for whole-line repeats
       "count": 5,
       "conf": 0.95,
       "groups": [{"text": "注", "count": 5, "start": 48.98, "end": 50.09}],
@@ -79,90 +81,90 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8765
 }
 ```
 
-`anchors`（`locked` 或 `manual`）在输出中原样保留起点与结束时间，`source = "anchor"`。
+`anchors` (`locked` or `manual`) keep their original start/end times in the output with `source = "anchor"`.
 
-## 3. 对齐流程
+## 3. Alignment flow
 
-### 3.1 人声分离与缓存
+### 3.1 Vocal separation and cache
 
-`Aligner.vocals()`：
+`Aligner.vocals()`:
 
-1. 用音频文件字节的 SHA-1 前 20 位作为缓存键，命中 `.cache/<hash>.vocals16.npy` 则直接返回 16kHz 单声道人声。
-2. 未命中时读取音频、转双声道交给 Demucs `htdemucs` 分离，取 `vocals` 声道，重采样到 16kHz 后写缓存。
-3. Demucs 不可用或失败时回退到原混音单声道，并继续后续对齐。
+1. Uses the first 20 hex chars of the audio file's byte SHA-1 as the cache key; on a hit in `.cache/<hash>.vocals16.npy` it returns the 16kHz mono vocal track directly.
+2. On a miss it decodes the audio, converts to stereo for Demucs `htdemucs` separation, takes the `vocals` stem, resamples to 16kHz and writes the cache.
+3. If Demucs is unavailable or fails, it falls back to the mono original mix and continues alignment.
 
-> 缓存键基于**上传的 WAV 字节**。浏览器每次由同一音频生成的 WAV 通常一致；若更换音频文件或导出采样率变化，可能产生新缓存。删除对应 `.npy` 可强制重新分离。
+> The cache key is based on the **uploaded WAV bytes**. The browser usually produces identical WAV bytes for the same audio; changing audio files or export sample rates may create a new cache. Delete the matching `.npy` to force re-separation.
 
-### 3.2 全局偏移与行上下文
+### 3.2 Global offset and line context
 
-- `align_project()` 先对每一行做预处理：识别有意义的字（排除标点/特殊符号），按字符种类分为日语、英文与混合行，并提取输入时间形状与行间边界。
-- 第一遍对每行用多窗口（`_compute_line_raw`）尝试 MMS 与日语 CTC，估计每字的初始候选；随后从所有行的候选位移中取中位数作为 `global_shift`，用于吸收社区歌词常见的整体时间偏移。
-- `_build_onset_peaks()` 预先从人声计算全曲起音峰（时间、强度），供重复检测与起音细化使用。
+- `align_project()` preprocesses each line first: it identifies meaningful words (excluding punctuation/special symbols), classifies lines into Japanese, English or mixed, and extracts the input timing shape and inter-line boundaries.
+- The first pass tries MMS and Japanese CTC over multiple windows (`_compute_line_raw`) per line to estimate initial candidates for each word; then the median of all candidate shifts becomes `global_shift` to absorb the global offsets common in community LRC files.
+- `_build_onset_peaks()` precomputes full-song onset peaks (time, strength) from the vocals for repeat detection and onset refinement.
 
-### 3.3 两种声学模型
+### 3.3 Two acoustic models
 
-| 模型 | 作用 |
+| Model | Role |
 | --- | --- |
-| **日语 Wav2Vec2 CTC**（`ja-ctc`） | 把日语歌词通过 `pykakasi` 转成假名/读音 token，与 CTC 帧后验对齐，得到纯日语句字级边界。 |
-| **多语种 MMS_FA**（`mms`） | 强制对齐英文词与罗马化日语；对英日混排行按语言切段分别对齐。 |
-| **自相似 / 重复先验**（`vocal_groups`、`detect_repeats`、`find_repeat_prior`） | 对短句在音频中多次出现的情况做自相似匹配，整句重复可展开成多遍；`_fix_compressed_pairs` 修正被压缩成近零时长的相邻字对。 |
+| **Japanese Wav2Vec2 CTC** (`ja-ctc`) | Converts Japanese lyrics to kana/reading tokens with `pykakasi`, aligns with CTC frame posteriors and yields pure-Japanese per-word boundaries. |
+| **Multilingual MMS_FA** (`mms`) | Forced-aligns English words and romanized Japanese; splits mixed lines by language and aligns each segment. |
+| **Self-similarity / repeat priors** (`vocal_groups`, `detect_repeats`, `find_repeat_prior`) | Matches short phrases that occur multiple times in the audio; whole-line repeats expand into multiple passes; `_fix_compressed_pairs` fixes adjacent word pairs compressed to near-zero duration. |
 
-每行的对齐窗口并不是直接取 `[当前行起点, 下一行起点]`：`_robust_rows()` 会在多个扰动窗口上重复调用模型，按行内一致性与模型分数筛选，降低单个窗口误抓邻行音节的风险。
+The alignment window for a line is not simply `[current line start, next line start]`: `_robust_rows()` calls the model repeatedly over several perturbed windows and selects by within-line consistency and model score, reducing the chance that a single window grabs a syllable from an adjacent line.
 
-### 3.4 融合与约束
+### 3.4 Fusion and constraints
 
-`_fusion_word()` 按模型证据权重与置信度融合 CTC、MMS 与输入先验；`_pick_start()` 在多候选且声学结果彼此一致时采用声学共识。`_align_ctx()` / `_apply_constraints()` 保证：
+`_fusion_word()` fuses CTC, MMS and input priors by model-evidence weight and confidence; `_pick_start()` uses acoustic consensus when multiple candidates agree. `_align_ctx()` / `_apply_constraints()` guarantee:
 
-- 字起点随行内顺序单调递增，并满足最小字时长 `MIN_DUR = 0.008s`；
-- 与相邻行、行尾及前一行末字不重叠；
-- 标点/不可唱字按输入相对偏移 + `global_shift` 放置；
-- 英文与混排行在更宽的窗口中尝试捕捉实际英文段；
-- 缩放与窗口选择考虑输入时间形状，但不会把输入时间当作真值。
+- word starts increase monotonically within a line and respect `MIN_DUR = 0.008s`;
+- no overlap with adjacent lines, line end or the previous line's last word;
+- punctuation/unsingable characters are placed at their input relative offset + `global_shift`;
+- English and mixed lines try wider windows to capture actual English segments;
+- scaling and window selection consider the input timing shape, but never treat input times as ground truth.
 
-### 3.5 第二遍：行尾静音裁剪与单字重复展开
+### 3.5 Second pass: line-end silence trimming and token-repeat expansion
 
-这两类都是社区逐字歌词常见问题，由 `align_project()` 在融合之后统一处理：
+Both are common problems in community per-word lyrics and are handled together in `align_project()` after fusion:
 
-**行尾人声结束检测（解决长静音被拉成一个字十几秒）**
+**Line-end vocal end detection (fixing a long silence stretched into one word lasting seconds)**
 
-- `_frame_rms()` / `_trailing_vocal_end()` 逐帧计算人声 RMS：从末字起点附近开始，若在行尾边界前出现持续 ≥0.30s 的安静段，则返回最后一个活跃帧作为人声结束位置。
-- 当模拟行尾窗口明显超出人声结束（`te - v_end > 0.6s`）时，计算裁剪窗口 `te_trim`。当差距超过 2s 时直接使用裁剪窗口；否则比较宽窗口与裁剪窗口的 MMS 平均对齐分数，裁剪更优才使用。这样可截断真正的大段静音，又不会误伤正常短停顿行。
-- 输出时若触发了 trail 分支，末字 `end` 限制在 `trail_end + 0.05` 附近，避免制造虚假的超长尾字。
+- `_frame_rms()` / `_trailing_vocal_end()` compute vocal RMS per frame: starting near the last word's start, if a quiet segment lasting ≥0.30s appears before the line-end boundary, the last active frame is returned as the vocal end.
+- When the simulated line-end window clearly exceeds the vocal end (`te - v_end > 0.6s`), it computes a trimmed window `te_trim`. If the gap exceeds 2s it uses the trimmed window directly; otherwise it compares the MMS average alignment score of the wide and trimmed windows and only trims when the trimmed score is better. This trims genuine long silences without hurting normal short pauses.
+- In the output, if the trail branch fired, the last word's `end` is limited near `trail_end + 0.05` to avoid artificial overlong tail words.
 
-**单字重复展开（解决原 LRC 只写一次、实际唱了多遍）**
+**Token-repeat expansion (fixing original LRC writing a phrase once while it is sung several times)**
 
-- 仅处理尚未被整句重复逻辑处理、无锚点、且至少有两个有意义字的行。
-- 候选条件（通用）：
-  1. 单字符日语字（排除促音 `っ/ッ`）；
-  2. 第一遍临时时长 ≥ 0.55s，且输入跨度 > 0.45s；
-  3. 依据本行输入平均字距估计重复次数 `k = round(输入跨度 / clamp(平均字距, 0.205, 0.34))`，仅接受 `5 ≤ k ≤ 8`；
-  4. 在候选窗口内用动态规划选取恰好 `k` 个起音峰（`_onset_chain_exact`，间距目标 0.23s、惩罚偏离均匀间距的链），要求链窗口足够长；
-  5. 用 STFT 谱平坦度（`_peak_noise_flatness`）检查每个峰前的辅音噪声证据，至少 75% 的峰达到阈值，从而排除持续元音/长音（如「冥」「体」等）误判。
-- 若一行检测到多个重复块（如 `注×5 ... キ×5`），两侧块之间的自由字用剩余起音峰重新定位（`_pick_onset_peaks` + 0.04s 前移补偿），行尾结合 VAD `trail_end` 确定最后结束时间。
-- 输出 `repeats[].kind = "tokens"`，并给出 `groups`（连续重复组摘要）与完整 `words`；前端预览把该行展开后应用。
+- Only applies to lines not already handled by whole-line repeat logic, with no anchors and at least two meaningful words.
+- Generic candidate conditions:
+  1. single-character Japanese word (excluding sokuon `っ/ッ`);
+  2. first-pass provisional duration ≥ 0.55s and input span > 0.45s;
+  3. estimate repeat count `k = round(input span / clamp(average input step, 0.205, 0.34))` from this line's average input step, accepting only `5 ≤ k ≤ 8`;
+  4. pick exactly `k` onset peaks inside the candidate window with dynamic programming (`_onset_chain_exact`, target spacing 0.23s, penalizing departure from uniform spacing), requiring a sufficiently long chain window;
+  5. check consonant noise evidence before each peak with STFT spectral flatness (`_peak_noise_flatness`), requiring at least 75% of peaks to pass the threshold, which rules out sustained vowels/long notes (e.g. 「冥」「体」) false positives.
+- If a line contains multiple repeat blocks (e.g. `注×5 ... キ×5`), free words between blocks are relocated with the remaining onset peaks (`_pick_onset_peaks` + 0.04s pre-shift compensation), and the line end uses VAD `trail_end` as final end.
+- Output sets `repeats[].kind = "tokens"` with `groups` (consecutive repeat group summaries) and full `words`; the frontend preview expands the line before applying.
 
-> 该机制只由音频证据与时间结构驱动，不包含歌曲名、歌词或时间点特判。
+> The mechanism is driven only by audio evidence and timing structure; it contains no special cases for song names, lyrics or timestamps.
 
-## 4. 精度、确定性与回归
+## 4. Accuracy, determinism and regression
 
-开发期在本地两首测试曲目上的观测结果（见 `AGENTS.md` 的回归表）：
+Observed results on two local test songs during development (see the regression table in `AGENTS.md`):
 
-- `p.h.`（日语快歌）第 10–18 行对照人工部分修改版（89 字，含第 15 行展开的 17 字）：起点 MAE ≈ 0.024s，最大 ≈ 0.220s；行尾误差 MAE ≈ 0.026s；第 36 行长静音问题修复为约 1.9s 的合理行长度；第 15、37 行自动展开 `注×5、キ×5`。
-- `Telephone`（英日混唱）全曲 526 个匹配起点：MAE ≈ 0.038s，93.2% 在 100ms 内，99.05% 在 200ms 内，最大 0.276s。
-- 同一输入在两个独立 Python 进程中运行：更新数量一致，起止时间 0 差异。
-- 锚点测试：将前若干行标记为 `manual` 后运行，所有锚点起止时间 0 改动。
+- `p.h.` (Japanese fast song) lines 10–18 vs. partial manual reference (89 words, including the 17-word expansion on line 15): start MAE ≈ 0.024s, max ≈ 0.220s; line-end error MAE ≈ 0.026s; the line 36 long-silence issue is fixed to a reasonable line length of about 1.9s; lines 15 and 37 automatically expand `注×5、キ×5`.
+- `Telephone` (Japanese/English mixed song) full song, 526 matched starts: MAE ≈ 0.038s, 93.2% within 100ms, 99.05% within 200ms, max 0.276s.
+- Same input in two independent Python processes: identical update counts, 0 differences in start/end times.
+- Anchor test: marking the first lines as `manual` then running produces 0 changes to any anchor start/end time.
 
-回归注意事项：
+Regression notes:
 
-- 人工修正文件是唯一可靠真值；社区 LRC 或自动输出不能当作真值。
-- 测试歌曲的完整人工参考仅覆盖部分行时，不要用未校对行评估精度。
-- 修改阈值/权重后至少重跑上述两类歌曲（含混唱与单语快歌），并额外检查：锚点不变、重复运行一致、未引入过拟合特判。
-- 引擎无随机采样，输出应保持逐位一致；若新增依赖/逻辑引入不确定性，先用固定顺序与确定性算法修正。
+- The manual correction file is the only reliable ground truth; community LRC or automatic output is not ground truth.
+- When the full manual reference for a test song only covers some lines, do not evaluate accuracy on unverified lines.
+- After changing thresholds/weights, rerun at least the two song types above (mixed and monolingual fast song) and additionally check: anchors unchanged, repeated runs identical, no overfitted special cases introduced.
+- The engine has no random sampling; output should be bit-identical. If new dependencies/logic introduce nondeterminism, fix it with fixed ordering and deterministic algorithms first.
 
-## 5. 已知局限
+## 5. Known limitations
 
-- 声学模型对极端混响、强和声或人声被淹没的段落仍可能偏移；低置信行应人工试听确认。
-- 单字重复检测要求至少 5 次且起音/辅音证据充分；更少次数（如 2–4 次）或连音式重复目前不会展开。
-- 同一行内重复块之间的自由字仅用起音峰做近似定位，复杂快唱段落可能存在几十毫秒误差。
-- 行尾 VAD 基于 RMS 能量，极安静的耳语尾音可能被提前截断；因此仅在明显长静音时触发裁剪。
-- Demucs 首次分离耗时取决于 GPU；无 CUDA 时会显著变慢，但不影响正确性。
+- Acoustic models may still drift on extreme reverb, strong harmonies or buried vocals; manually audition low-confidence lines.
+- Token-repeat detection requires at least 5 repeats and sufficient onset/consonant evidence; fewer repeats (e.g. 2–4) or legato repeats are not expanded yet.
+- Free words between repeat blocks within a line are only approximately located from onset peaks; complex fast passages may be tens of milliseconds off.
+- Line-end VAD uses RMS energy, so very quiet whisper tails may be cut early; trimming only triggers on clearly long silences.
+- First Demucs separation time depends on the GPU; without CUDA it is much slower, but correctness is unaffected.

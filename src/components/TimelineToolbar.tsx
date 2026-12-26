@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   AudioWaveform,
   Grid3x3,
   Languages,
   ListMusic,
   Minus,
   Plus,
-  ScanLine,
   Sparkles,
   TriangleAlert
 } from "lucide-react";
 import { useApp } from "@/store";
 import { actions, reviewWords } from "@/app/controller";
+import { useT } from "@/lib/useT";
 import { Button } from "./ui/button";
 import { Toggle } from "./ui/toggle";
 import { Tip } from "./ui/tooltip";
@@ -22,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 function BpmInput() {
   const bpm = useApp((s) => s.bpm);
+  const t = useT();
   const [draft, setDraft] = useState(bpm > 0 ? bpm.toFixed(1) : "");
   const focused = useRef(false);
   useEffect(() => {
@@ -34,7 +34,7 @@ function BpmInput() {
   return (
     <label
       className="ml-0.5 hidden h-6 items-center gap-1 border-l border-border pl-2 md:flex"
-      title="BPM（可手动修正）"
+      title={t("BPM (editable)")}
     >
       <Input
         id="bpm-input"
@@ -44,7 +44,7 @@ function BpmInput() {
         step={0.1}
         placeholder="BPM"
         aria-label="BPM"
-        className="h-6 w-[54px] border-0 bg-transparent px-1 text-right font-mono text-[12.5px] [appearance:textfield] focus-visible:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-6 w-[54px] border-0 bg-transparent px-1 text-right font-mono text-[12.5px] tabular-nums [appearance:textfield] focus-visible:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={() => {
@@ -70,65 +70,64 @@ export function TimelineToolbar() {
   const project = useApp((s) => s.project);
   const romaji = useApp((s) => s.romaji);
   const showLyrics = useApp((s) => s.showLyrics);
-  const spectrum = useApp((s) => s.spectrum);
-  const showPlayhead = useApp((s) => s.showPlayhead);
   const showGrid = useApp((s) => s.showGrid);
   const bpm = useApp((s) => s.bpm);
   const detecting = useApp((s) => s.detecting);
   const audioReady = useApp((s) => s.audioReady);
   const hqReady = useApp((s) => s.hqReady);
   const zoom = useApp((s) => s.zoom);
+  const t = useT();
 
   const reviewCount = useMemo(() => reviewWords(project).length, [project]);
 
   return (
     <div
       id="timeline-toolbar"
-      className="flex h-[52px] flex-none items-center gap-1 overflow-x-auto border-b border-border bg-toolbar px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2.5 sm:px-3.5"
+      className="flex h-[52px] flex-none items-center gap-1 overflow-x-auto border-b border-border bg-toolbar px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2 sm:px-4"
     >
       <Button
         id="btn-add-line"
         variant="secondary"
         size="sm"
         className="icon-control h-8 flex-none gap-1.5 px-2 sm:h-9 sm:px-2.5"
-        aria-label="新增行"
+        aria-label={t("Add line")}
         aria-keyshortcuts="N"
         onClick={actions.addLineAtPlayhead}
       >
         <Plus aria-hidden="true" />
-        <span className="hidden min-[1520px]:inline">新增行</span>
+        <span className="hidden min-[900px]:inline">{t("Add line")}</span>
       </Button>
       <span className="toolbar-hint hidden whitespace-nowrap text-[13px] text-faint min-[1760px]:inline">
-        拖动边界联动相邻字 · Alt 断开磁吸
+        {t("Drag boundaries to link neighbors · Hold Alt to break snapping")}
       </span>
       <span className="flex-1" />
 
       <div
         className="tool-cluster flex h-8 flex-none items-center gap-0.5 rounded-md border border-border bg-panel p-0.5 sm:h-9"
         role="group"
-        aria-label="歌词显示"
+        aria-label={t("Lyric display")}
       >
-        <Tip label="显示 / 隐藏罗马音（含汉字的词读音不唯一，默认不显示）">
+        <Tip label={t("Show / hide romaji (kanji readings are ambiguous and hidden by default)")}>
           <Toggle
             id="btn-romaji"
             size="sm"
             className="icon-control h-7 gap-1.5 px-2"
             pressed={romaji}
             onPressedChange={actions.toggleRomaji}
-            aria-label="罗马音"
+            aria-label={t("Romaji")}
           >
             <Languages aria-hidden="true" />
-            <span className="hidden min-[1520px]:inline">罗马音</span>
+            <span className="hidden min-[900px]:inline">{t("Romaji")}</span>
           </Toggle>
         </Tip>
-        <Tip label={showLyrics ? "隐藏当前字歌词预览（三行）" : "显示当前字歌词预览（三行）"}>
+        <Tip label={showLyrics ? t("Hide current-line preview (three lines)") : t("Show current-line preview (three lines)")}>
           <Toggle
             id="btn-lyrics"
             size="icon-sm"
             className="icon-control"
             pressed={showLyrics}
             onPressedChange={actions.toggleLyrics}
-            aria-label={showLyrics ? "隐藏歌词预览" : "显示歌词预览"}
+            aria-label={showLyrics ? t("Hide lyric preview") : t("Show lyric preview")}
           >
             <ListMusic aria-hidden="true" />
           </Toggle>
@@ -138,20 +137,20 @@ export function TimelineToolbar() {
       <div
         className="tool-cluster correction-cluster flex h-8 flex-none items-center gap-0.5 rounded-md border border-border bg-panel p-0.5 sm:h-9"
         role="group"
-        aria-label="智能修正"
+        aria-label={t("Smart correction")}
       >
         <Tip
           label={
             hqReady
-              ? "智能修正逐字时间（本地高精度引擎已连接）"
-              : "智能修正逐字时间（未连接本地引擎，可使用浏览器快速版）"
+              ? t("Correct word timing (local high-accuracy engine connected)")
+              : t("Correct word timing (local high-accuracy service not connected)")
           }
         >
           <Button
             id="btn-correct"
             variant="ghost"
             size="sm"
-            aria-label="修正"
+            aria-label={t("Correct")}
             className={cn(
               "correct-btn h-7 gap-1.5 bg-accent-soft px-2 text-accent hover:bg-accent/15 hover:text-accent",
               hqReady ? "hq-online" : "hq-offline"
@@ -159,7 +158,7 @@ export function TimelineToolbar() {
             onClick={() => actions.openCorrection("all")}
           >
             <Sparkles aria-hidden="true" />
-            <span className="hidden min-[1520px]:inline">修正</span>
+            <span className="hidden min-[900px]:inline">{t("Correct")}</span>
             <i
               id="hq-dot"
               aria-hidden="true"
@@ -168,17 +167,17 @@ export function TimelineToolbar() {
           </Button>
         </Tip>
         {reviewCount > 0 ? (
-          <Tip label={"跳到下一个待确认的字（共 " + reviewCount + " 个）"}>
+          <Tip label={t("Jump to next flagged word ({count} total)", { count: reviewCount })}>
             <Button
               id="btn-review"
               variant="ghost"
               size="sm"
-              aria-label="待确认"
+              aria-label={t("Flagged")}
               className="h-7 gap-1.5 bg-amber-soft px-2 text-amber hover:bg-amber/15 hover:text-amber"
               onClick={actions.reviewNext}
             >
               <TriangleAlert aria-hidden="true" className="size-3.5" />
-              <span className="hidden min-[1520px]:inline">待确认</span>
+              <span className="hidden min-[900px]:inline">{t("Flagged")}</span>
               <b id="review-count" className="font-mono text-[12px] font-semibold">
                 {reviewCount}
               </b>
@@ -190,31 +189,31 @@ export function TimelineToolbar() {
       <div
         className="tool-cluster rhythm-cluster flex h-8 flex-none items-center gap-0.5 rounded-md border border-border bg-panel p-0.5 sm:h-9"
         role="group"
-        aria-label="节拍与网格"
+        aria-label={t("Beat & grid")}
       >
-        <Tip label="智能识别节拍并生成网格">
+        <Tip label={t("Detect tempo and build grid")}>
           <Button
             id="btn-detect"
             variant="ghost"
             size="sm"
             className="icon-control h-7 px-2"
-            aria-label="识拍"
+            aria-label={t("Detect")}
             disabled={!audioReady || detecting}
             onClick={() => actions.detectBeats(true)}
           >
             <AudioWaveform aria-hidden="true" />
-            <span className="hidden min-[1520px]:inline">识拍</span>
+            <span className="hidden min-[900px]:inline">{t("Detect")}</span>
           </Button>
         </Tip>
         <BpmInput />
-        <Tip label={bpm > 0 ? (showGrid ? "隐藏节拍网格" : "显示节拍网格") : "先识拍或输入 BPM"}>
+        <Tip label={bpm > 0 ? (showGrid ? t("Hide beat grid") : t("Show beat grid")) : t("Detect beats or enter BPM first")}>
           <Toggle
             id="btn-grid"
             size="icon-sm"
             pressed={showGrid && bpm > 0}
             disabled={!(bpm > 0)}
             onPressedChange={actions.toggleGrid}
-            aria-label={showGrid ? "隐藏节拍网格" : "显示节拍网格"}
+            aria-label={showGrid ? t("Hide beat grid") : t("Show beat grid")}
           >
             <Grid3x3 aria-hidden="true" />
           </Toggle>
@@ -222,17 +221,17 @@ export function TimelineToolbar() {
       </div>
 
       <div
-        className="zoom-wrap hidden h-auto flex-none items-center gap-0.5 px-1 lg:flex"
-        title="时间轴缩放 (Ctrl + 滚轮)"
+        className="zoom-wrap hidden h-auto flex-none items-center gap-0.5 px-1 md:flex"
+        title={t("Timeline zoom (Ctrl + wheel)")}
       >
-        <span className="zoom-caption hidden text-[12px] text-faint min-[1520px]:inline">缩放</span>
-        <Tip label="缩小时间轴">
+        <span className="zoom-caption hidden text-[12px] text-faint min-[1080px]:inline">{t("Zoom")}</span>
+        <Tip label={t("Zoom out timeline")}>
           <Button
             id="btn-zoom-out"
             variant="ghost"
             size="icon-xs"
             className="icon-control"
-            aria-label="缩小时间轴"
+            aria-label={t("Zoom out timeline")}
             onClick={() => actions.zoomStep(0.8)}
           >
             <Minus aria-hidden="true" />
@@ -245,16 +244,16 @@ export function TimelineToolbar() {
           max={420}
           step={1}
           onValueChange={(v) => actions.setZoom(v)}
-          aria-label="时间轴缩放"
-          className="w-[96px] xl:w-[110px]"
+          aria-label={t("Timeline zoom")}
+          className="w-[72px] xl:w-[110px]"
         />
-        <Tip label="放大时间轴">
+        <Tip label={t("Zoom in timeline")}>
           <Button
             id="btn-zoom-in"
             variant="ghost"
             size="icon-xs"
             className="icon-control"
-            aria-label="放大时间轴"
+            aria-label={t("Zoom in timeline")}
             onClick={() => actions.zoomStep(1.25)}
           >
             <Plus aria-hidden="true" />
@@ -263,36 +262,6 @@ export function TimelineToolbar() {
         <span id="zoom-label" className="w-8 text-right font-mono text-[12px] tabular-nums text-muted">
           {Math.round(zoom)}
         </span>
-      </div>
-
-      <div
-        className="tool-cluster flex h-8 flex-none items-center gap-0.5 rounded-md border border-border bg-panel p-0.5 sm:h-9"
-        role="group"
-        aria-label="背景与播放头"
-      >
-        <Tip label={spectrum ? "关闭频谱背景" : "开启频谱背景"}>
-          <Toggle
-            id="btn-spectrum"
-            size="icon-sm"
-            pressed={spectrum}
-            onPressedChange={actions.toggleSpectrum}
-            aria-label={spectrum ? "关闭频谱背景" : "开启频谱背景"}
-          >
-            <Activity aria-hidden="true" />
-          </Toggle>
-        </Tip>
-        <Tip label={showPlayhead ? "隐藏大播放头" : "显示大播放头"}>
-          <Toggle
-            id="btn-playhead"
-            size="icon-sm"
-            pressed={showPlayhead}
-            onPressedChange={actions.togglePlayhead}
-            aria-label={showPlayhead ? "隐藏大播放头" : "显示大播放头"}
-            aria-keyshortcuts="P"
-          >
-            <ScanLine aria-hidden="true" />
-          </Toggle>
-        </Tip>
       </div>
     </div>
   );

@@ -14,11 +14,63 @@ async function loadDemo(page) {
   await expect(page.locator(".word")).toHaveCount(40);
 }
 
+const HQ_ORIGIN = "http://127.0.0.1:8765";
+
+/** Stub the local high-precision service so correction flows can be tested offline. */
+async function mockHq(page, options = {}) {
+  const ready = options.ready !== false;
+  await page.route(HQ_ORIGIN + "/api/ping", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(ready ? { ok: true, device: "cuda:0" } : { ok: false, error: "not running" })
+    })
+  );
+  await page.route(HQ_ORIGIN + "/api/align", async (route) => {
+    const body = (route.request().postDataBuffer() || Buffer.from("")).toString("utf8");
+    const marker = 'name="project"';
+    const at = body.indexOf(marker);
+    let project = { lines: [] };
+    if (at >= 0) {
+      const start = body.indexOf("\r\n\r\n", at);
+      const boundary = body.indexOf("\r\n--", start + 4);
+      if (start >= 0 && boundary > start) project = JSON.parse(body.slice(start + 4, boundary));
+    }
+    const updates = [];
+    for (const line of project.lines || []) {
+      for (const w of line.words || []) {
+        if (w.locked || w.manual) continue;
+        updates.push({
+          id: w.id,
+          lineId: line.id,
+          start: w.start + 0.12,
+          end: w.end + 0.12,
+          conf: 0.9,
+          source: "ctc",
+          shift: 0.12
+        });
+      }
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({
+        updates,
+        repeats: [],
+        stats: { engine: "ctc", mms: true, uncertain: 0, changed: updates.length },
+        engine: "ctc"
+      })
+    });
+  });
+}
+
 function overlaps(a, b) {
   return !(a.right <= b.left + 0.5 || a.left >= b.right - 0.5 || a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5);
 }
 
-test.describe("LyricFlow UI acceptance", () => {
+test.describe("LyricMora UI acceptance", () => {
   /** @type {string[]} */
   let pageErrors;
 
@@ -32,7 +84,29 @@ test.describe("LyricFlow UI acceptance", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("topbar actions from load to help are right-aligned", async ({ page }) => {
+    await loadDemo(page);
+    const g = await page.evaluate(() => {
+      const top = document.getElementById("topbar").getBoundingClientRect();
+      const actions = document.querySelector(".topbar-actions").getBoundingClientRect();
+      const help = document.getElementById("btn-help").getBoundingClientRect();
+      const load = document.getElementById("btn-load-audio").getBoundingClientRect();
+      return {
+        topRight: top.right,
+        actionsRight: actions.right,
+        helpRight: help.right,
+        loadLeft: load.left,
+        viewport: innerWidth
+      };
+    });
+    // Topbar has 16px right padding at sm+; the help button should touch it.
+    expect(Math.abs(g.helpRight - (g.topRight - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.actionsRight - (g.topRight - 16))).toBeLessThanOrEqual(1);
+    expect(g.loadLeft).toBeGreaterThan(g.viewport * 0.5);
+  });
+
   test("empty state teaches the workflow and loads the demo project", async ({ page }) => {
+    await expect(page.locator(".brand-name")).toHaveText("LyricMora");
     await expect(page.locator("#empty-state h2")).toContainText("把歌词放进一条连续时间轴");
     await page.locator("#empty-help").click();
     await expect(page.locator('[role="dialog"]')).toBeVisible();
@@ -42,6 +116,7 @@ test.describe("LyricFlow UI acceptance", () => {
     await loadDemo(page);
     await expect(page.locator("#empty-state")).toBeHidden();
     await expect(page.locator("#project-title")).toHaveValue("示例 · 回声");
+    await expect(page).toHaveTitle(/^LyricMora /);
   });
 
   test("skip link reaches the timeline and page zoom stays enabled", async ({ page }) => {
@@ -166,6 +241,55 @@ test.describe("LyricFlow UI acceptance", () => {
     await expect(page.locator('#inspector ul[aria-label="本行字序"] li').first()).toContainText("夜色");
   });
 
+  test("interface switches between Chinese and English and remembers the choice", async ({ page }) => {
+    await loadDemo(page);
+    await expect(page.locator("#btn-add-line")).toContainText("新增行");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await page.locator("#btn-locale").click();
+    await expect(page.locator("#btn-add-line")).toContainText("Add line");
+    await expect(page.locator("#btn-romaji")).toContainText("Romaji");
+    await expect(page.locator("#btn-correct")).toContainText("Correct");
+    await expect(page.locator("#btn-detect")).toContainText("Detect");
+    await expect(page.locator("#btn-load-audio")).toHaveAttribute("aria-label", "Audio");
+    await expect(page.locator("#btn-help")).toHaveAttribute("aria-label", "Keyboard shortcuts & help");
+    await expect(page.locator("#project-count")).toContainText("8 lines");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+    await page.locator("#btn-correct").click();
+    const setup = page.locator('.modal[role="dialog"]');
+    await expect(setup.locator("h2")).toHaveText("Smart-correct word timing");
+    await expect(setup.getByText("Local high accuracy", { exact: true })).toBeVisible();
+    await expect(setup.getByText("Correction scope", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('.modal[role="dialog"]')).toHaveCount(0, { timeout: 2000 });
+
+    await page.reload();
+    await expect(page.locator("#btn-add-line")).toContainText("Add line");
+    await page.locator("#btn-locale").click();
+    await expect(page.locator("#btn-add-line")).toContainText("新增行");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  });
+
+  test("English is the default for English browsers and localizes the demo", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.goto("http://127.0.0.1:8791/");
+    await expect(page.locator("#empty-state h2")).toContainText("Put your lyrics on one continuous timeline");
+    await expect(page.locator("#empty-demo")).toContainText("Load demo");
+    await page.locator("#empty-demo").click();
+    await expect(page.locator(".word").first()).toContainText("Night");
+    await expect(page.locator("#project-title")).toHaveValue("Demo · Echo");
+    await expect(page.locator("#project-count")).toContainText("8 lines · 40 words");
+    await expect(page.locator("#lyrics-hud")).toBeVisible();
+    await page.locator(".line-chip").nth(1).click();
+    await expect(page.locator('[data-slot="hud-current"]:not([inert])')).toContainText("Lamplight casts shadows stretching long");
+    await page.locator("#btn-stop").click();
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   test("help dialog is accessible, traps focus, and restores focus on close", async ({ page }) => {
     await page.locator("#btn-help").click();
     const dialog = page.locator('.modal[role="dialog"]');
@@ -187,17 +311,22 @@ test.describe("LyricFlow UI acceptance", () => {
     await expect(page.locator("#btn-help")).toBeFocused();
   });
 
-  test("browser quick correction shows preview with Recharts chart and applies changes", async ({ page }) => {
+  test("local HQ correction shows preview with Recharts chart and applies changes", async ({ page }) => {
+    await mockHq(page);
     await loadDemo(page);
     await page.locator("#btn-correct").click();
     const setup = page.locator('.modal[role="dialog"]');
     await expect(setup).toBeVisible();
     await expect(setup.locator("h2")).toHaveText("智能修正逐字时间");
+    await expect(setup.getByText("已连接", { exact: true })).toBeVisible();
+    await expect(setup.getByText("浏览器快速")).toHaveCount(0);
+    await expect(page.locator("#corr-run")).toBeEnabled();
     await page.locator("#corr-run").click();
 
     const preview = page.locator(".corr-preview-modal");
     await expect(preview).toBeVisible({ timeout: 15000 });
     await expect(preview.locator("h2")).toHaveText("修正预览");
+    await expect(preview.locator(".corr-preview-summary")).toContainText("本地高精度");
     await expect(preview.locator(".corr-preview-line")).toHaveCount(8);
 
     await page.locator("#corr-all").click();
@@ -215,6 +344,19 @@ test.describe("LyricFlow UI acceptance", () => {
 
     await page.keyboard.press("Control+z");
     await expect(page.locator(".word").first()).toBeVisible();
+  });
+
+  test("correction requires the local high-precision service", async ({ page }) => {
+    await mockHq(page, { ready: false });
+    await loadDemo(page);
+    await page.locator("#btn-correct").click();
+    const setup = page.locator('.modal[role="dialog"]');
+    await expect(setup).toBeVisible();
+    await expect(setup.getByText("未连接", { exact: true })).toBeVisible();
+    await expect(setup.getByText("未检测到本地高精度服务")).toBeVisible();
+    await expect(page.locator("#corr-recheck")).toBeVisible();
+    await expect(page.locator("#corr-run")).toBeDisabled();
+    await expect(setup.getByText("浏览器快速")).toHaveCount(0);
   });
 
   test("three-line lyric HUD stays in normal flow and never covers other elements", async ({ page }) => {
@@ -255,13 +397,24 @@ test.describe("LyricFlow UI acceptance", () => {
 
     await page.locator(".word").first().click();
     await expect(page.locator("#inspector")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Number(getComputedStyle(document.getElementById("inspector")).opacity)))
+      .toBeGreaterThan(0.99);
     const sideBySide = await page.evaluate(() => {
       const h = document.getElementById("lyrics-hud").getBoundingClientRect();
       const i = document.getElementById("inspector").getBoundingClientRect();
-      return { hud: { left: h.left, right: h.right, top: h.top, bottom: h.bottom }, inspector: { left: i.left, right: i.right, top: i.top, bottom: i.bottom } };
+      const t = document.getElementById("timeline").getBoundingClientRect();
+      return {
+        hud: { left: h.left, right: h.right, top: h.top, bottom: h.bottom },
+        inspector: { left: i.left, right: i.right, top: i.top, bottom: i.bottom },
+        timeline: { left: t.left, right: t.right, top: t.top, bottom: t.bottom }
+      };
     });
-    expect(sideBySide.hud.right).toBeLessThanOrEqual(sideBySide.inspector.left + 0.5);
     expect(overlaps(sideBySide.hud, sideBySide.inspector)).toBe(false);
+    expect(sideBySide.inspector.top).toBeGreaterThanOrEqual(sideBySide.hud.bottom - 0.5);
+    expect(sideBySide.inspector.top).toBeGreaterThanOrEqual(sideBySide.timeline.top - 0.5);
+    expect(sideBySide.inspector.bottom).toBeLessThanOrEqual(sideBySide.timeline.bottom + 0.5);
+    expect(sideBySide.inspector.right).toBeLessThanOrEqual(sideBySide.timeline.right + 0.5);
 
     await page.locator("#btn-lyrics").click();
     await expect(page.locator("#lyrics-hud")).toHaveCount(0);
@@ -273,8 +426,40 @@ test.describe("LyricFlow UI acceptance", () => {
     expect(Math.abs(afterHide.toolbarBottom - afterHide.timelineTop)).toBeLessThanOrEqual(1);
   });
 
+  test("opening the inspector overlays the timeline without moving the main page", async ({ page }) => {
+    await loadDemo(page);
+    const read = () =>
+      page.evaluate(() => {
+        const pick = (sel) => {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        return {
+          toolbar: pick("#timeline-toolbar"),
+          hud: pick("#lyrics-hud"),
+          timeline: pick("#timeline"),
+          firstWord: pick(".word"),
+          scroller: {
+            scrollLeft: document.getElementById("scroller").scrollLeft,
+            clientWidth: document.getElementById("scroller").clientWidth
+          }
+        };
+      });
+    const before = await read();
+    await page.locator(".word").first().click();
+    await expect(page.locator("#inspector")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Number(getComputedStyle(document.getElementById("inspector")).opacity)))
+      .toBeGreaterThan(0.99);
+    await page.waitForTimeout(250);
+    const after = await read();
+    for (const key of ["toolbar", "hud", "timeline", "firstWord", "scroller"]) {
+      expect(after[key], key + " unchanged when inspector opens").toEqual(before[key]);
+    }
+  });
+
   test("three-line HUD fits on a narrow phone without covering controls", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "zh-CN" });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
@@ -303,7 +488,7 @@ test.describe("LyricFlow UI acceptance", () => {
 
   test("narrow viewports keep toolbar usable without page overflow", async ({ browser }) => {
     for (const width of [390, 320]) {
-      const context = await browser.newContext({ viewport: { width, height: 844 } });
+      const context = await browser.newContext({ viewport: { width, height: 844 }, locale: "zh-CN" });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (err) => errors.push(err.message));
@@ -351,11 +536,21 @@ test.describe("LyricFlow UI acceptance", () => {
 
   test("toggles and Radix sliders survive state changes", async ({ page }) => {
     await loadDemo(page);
-    await page.locator("#btn-spectrum").hover();
-    await expect(page.locator('[role="tooltip"]')).toHaveText("关闭频谱背景");
-    await page.locator("#btn-spectrum").click();
+    // Spectrum background and the big-playhead toggle were removed; the big
+    // playhead is always on and cannot be hidden.
+    await expect(page.locator("#btn-spectrum")).toHaveCount(0);
+    await expect(page.locator("#btn-playhead")).toHaveCount(0);
+    const playhead = page.locator("#playhead");
+    await expect(playhead).toHaveCSS("opacity", "1");
+    await page.keyboard.press("p");
+    await expect(playhead).toHaveCSS("opacity", "1");
+
+    const romaji = page.locator("#btn-romaji");
+    await romaji.hover();
+    await expect(page.locator('[role="tooltip"]')).toContainText("罗马音");
+    await romaji.click();
     await page.mouse.move(600, 400);
-    await expect(page.locator("#btn-spectrum")).toHaveAttribute("aria-pressed", "false");
+    await expect(romaji).toHaveAttribute("aria-pressed", "true");
 
     const volume = page.getByRole("slider", { name: "音量", exact: true });
     await expect(volume).toBeVisible();
@@ -373,6 +568,40 @@ test.describe("LyricFlow UI acceptance", () => {
     await expect(page.locator("#zoom-label")).toHaveText("91");
   });
 
+  test("pointer-focused controls and sliders do not swallow global shortcuts", async ({ page }) => {
+    await loadDemo(page);
+
+    // A pointer click leaves the toggle focused; Space must still toggle playback.
+    const lyrics = page.locator("#btn-lyrics");
+    await expect(lyrics).toHaveAttribute("aria-pressed", "true");
+    await lyrics.click();
+    await expect(lyrics).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Space");
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "暂停");
+    await expect(lyrics).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Space");
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
+
+    // A focused slider only keeps its own arrow / Home / End / Page keys.
+    const zoom = page.getByRole("slider", { name: "时间轴缩放" });
+    await zoom.focus();
+    await page.keyboard.press("m");
+    await expect(page.locator("#btn-mute")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("m");
+    await expect(page.locator("#btn-mute")).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Space");
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "暂停");
+    await page.keyboard.press("Space");
+    await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#zoom-label")).toHaveText("91");
+
+    // Keyboard-focused controls still activate natively.
+    await page.locator("#btn-help").focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator('.modal[role="dialog"]')).toBeVisible();
+  });
+
   test("Space activates focused controls natively and toggles playback on the timeline", async ({ page }) => {
     await loadDemo(page);
     await page.locator("#btn-help").focus();
@@ -386,6 +615,40 @@ test.describe("LyricFlow UI acceptance", () => {
     await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "暂停");
     await page.keyboard.press("Space");
     await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
+  });
+
+  test("button labels stay visible on moderately narrow desktop windows", async ({ page }) => {
+    await loadDemo(page);
+    for (const width of [1440, 1280, 1024, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(100);
+      const g = await page.evaluate(() => {
+        const textVisible = (id) => {
+          const btn = document.getElementById(id);
+          if (!btn) return false;
+          const span = btn.querySelector("span");
+          if (!span) return false;
+          const r = span.getBoundingClientRect();
+          return getComputedStyle(span).display !== "none" && r.width > 0;
+        };
+        const tb = document.getElementById("timeline-toolbar");
+        const zoom = document.getElementById("zoom");
+        return {
+          overflow: tb.scrollWidth - tb.clientWidth,
+          add: textVisible("btn-add-line"),
+          romaji: textVisible("btn-romaji"),
+          correct: textVisible("btn-correct"),
+          detect: textVisible("btn-detect"),
+          loadAudio: textVisible("btn-load-audio"),
+          loadLyrics: textVisible("btn-load-lyrics"),
+          zoomWidth: zoom ? zoom.getBoundingClientRect().width : 0
+        };
+      });
+      expect(g.overflow, "toolbar fits at " + width).toBeLessThanOrEqual(1);
+      expect(g.add && g.romaji && g.correct && g.detect, "toolbar labels visible at " + width).toBe(true);
+      expect(g.loadAudio && g.loadLyrics, "topbar labels visible at " + width).toBe(true);
+      expect(g.zoomWidth, "zoom control visible at " + width).toBeGreaterThan(40);
+    }
   });
 
   test("wide toolbar keeps the romaji label inside its button without overlapping neighbors", async ({ page }) => {
@@ -439,13 +702,13 @@ test.describe("LyricFlow UI acceptance", () => {
       .toBeGreaterThan(0);
     const progress = Number(await page.locator("#progress").getAttribute("aria-valuenow"));
     expect(progress).toBeGreaterThanOrEqual(1);
-    expect(await page.locator("#progress").getAttribute("aria-valuetext")).toMatch(/00:00\.\d\d \/ 00:30\.00/);
+    expect(await page.locator("#progress").getAttribute("aria-valuetext")).toMatch(/^00:0\d\.\d\d \/ 00:30\.00$/);
     await page.locator("#btn-stop").click();
     await expect(page.locator("#btn-play")).toHaveAttribute("aria-label", "播放");
   });
 
   test("coarse pointer targets are at least 44px", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: "zh-CN" });
     const page = await context.newPage();
     await page.goto("http://127.0.0.1:8791/");
     await expect(page.locator("#empty-state")).toBeVisible();

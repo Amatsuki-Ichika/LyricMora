@@ -2,8 +2,10 @@ import { useEffect } from "react";
 import { AnimatePresence } from "motion/react";
 import { useApp } from "@/store";
 import { actions } from "@/app/controller";
+import { useT } from "@/lib/useT";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Topbar } from "@/components/Topbar";
+import { DesktopTitleBar } from "@/components/DesktopTitleBar";
 import { TimelineToolbar } from "@/components/TimelineToolbar";
 import { LyricsHud } from "@/components/LyricsHud";
 import { TimelineStage } from "@/components/TimelineStage";
@@ -21,16 +23,19 @@ export default function App() {
   const project = useApp((s) => s.project);
   const selection = useApp((s) => s.selection);
   const audioName = useApp((s) => s.audioName);
+  const locale = useApp((s) => s.locale);
+  const t = useT();
 
   useEffect(() => {
     actions.init();
   }, []);
 
   useEffect(() => {
-    const t =
-      project.title || (audioName ? audioName.replace(/\.[^.]+$/, "") : "") || "逐字歌词工作台";
-    document.title = "LyricFlow · " + t;
-  }, [project.title, audioName]);
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    const title =
+      project.title || (audioName ? audioName.replace(/\.[^.]+$/, "") : "") || t("Per-word lyric workbench");
+    document.title = "LyricMora · " + title;
+  }, [locale, project.title, audioName, t]);
 
   const hasInspector =
     !!selection.lineId || !!selection.wordId
@@ -55,8 +60,10 @@ export default function App() {
           }
         }}
       >
-        跳到时间轴
+        {t("Skip to timeline")}
       </a>
+
+      <DesktopTitleBar />
 
       <Topbar />
 
@@ -64,11 +71,13 @@ export default function App() {
         <section id="stage" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <TimelineToolbar />
           <LyricsHud />
-          <TimelineStage />
+          <div id="timeline-shell" className="relative flex min-h-0 min-w-0 flex-1">
+            <TimelineStage />
+            <AnimatePresence initial={false}>
+              {hasInspector ? <Inspector key="inspector" /> : null}
+            </AnimatePresence>
+          </div>
         </section>
-        <AnimatePresence initial={false}>
-          {hasInspector ? <Inspector key="inspector" /> : null}
-        </AnimatePresence>
       </main>
 
       <Player />

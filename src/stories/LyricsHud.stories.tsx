@@ -3,8 +3,8 @@ import { LyricsHudView } from "@/components/LyricsHud";
 import type { Project } from "@/lib/types";
 
 const project: Project = {
-  title: "示例 · 回声",
-  artist: "LyricFlow",
+  title: "Demo · Echo",
+  artist: "LyricMora",
   lines: [
     {
       id: "l1",
@@ -53,7 +53,7 @@ const project: Project = {
 
 const japanese: Project = {
   title: "日本語サンプル",
-  artist: "LyricFlow",
+  artist: "LyricMora",
   lines: [
     {
       id: "j1",
@@ -105,21 +105,21 @@ export default meta;
 type Story = StoryObj<typeof LyricsHudView>;
 
 export const Playing: Story = {
-  name: "三行预览 · 播放中",
+  name: "Three-line preview · playing",
   args: { project, playhead: 2.35, romaji: false }
 };
 
 export const BeforeFirstLine: Story = {
-  name: "三行预览 · 开头（无上一行）",
+  name: "Three-line preview · start (no previous line)",
   args: { project, playhead: 0, romaji: false }
 };
 
 export const LastLine: Story = {
-  name: "三行预览 · 最后一行（无下一行）",
+  name: "Three-line preview · last line (no next line)",
   args: { project, playhead: 29.2, romaji: false }
 };
 
 export const JapaneseRomaji: Story = {
-  name: "三行预览 · 日文罗马音",
+  name: "Three-line preview · Japanese romaji",
   args: { project: japanese, playhead: 1.35, romaji: true }
 };

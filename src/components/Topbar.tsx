@@ -1,7 +1,8 @@
-import { AudioLines, CircleHelp, FileText, Music2, Redo2, Undo2 } from "lucide-react";
+import { AudioLines, CircleHelp, FileText, Languages, Music2, Redo2, Undo2 } from "lucide-react";
 import { useApp } from "@/store";
 import { allWords } from "@/lib/format";
 import { actions } from "@/app/controller";
+import { useLocale, useT } from "@/lib/useT";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tooltip";
 import { NumberTicker } from "./magicui/number-ticker";
@@ -14,6 +15,8 @@ export function Topbar() {
   const audioReady = useApp((s) => s.audioReady);
   const canUndo = useApp((s) => s.canUndo);
   const canRedo = useApp((s) => s.canRedo);
+  const t = useT();
+  const locale = useLocale();
 
   const lineCount = project.lines.length;
   const wordCount = allWords(project).filter((w) => String(w.text || "").trim()).length;
@@ -21,17 +24,17 @@ export function Topbar() {
   return (
     <header
       id="topbar"
-      className="flex h-16 flex-none items-center gap-3 border-b border-border bg-bg-elev px-3 sm:gap-4 sm:px-4"
+      className="flex h-16 flex-none items-center gap-4 border-b border-border bg-bg-elev px-4"
     >
       <div className="flex flex-none items-center gap-2.5">
         <div
           aria-hidden="true"
-          className="grid size-8 place-items-center rounded-md border border-accent-border bg-accent-soft text-accent"
+          className="grid size-8 flex-none place-items-center rounded-md bg-accent text-on-accent"
         >
-          <AudioLines className="size-[18px]" strokeWidth={2.2} />
+          <AudioLines className="size-[18px]" aria-hidden="true" />
         </div>
         <h1 className="brand-name sr-only m-0 text-[16px] font-semibold tracking-[0.01em] text-text-strong lg:not-sr-only">
-          LyricFlow
+          LyricMora
         </h1>
       </div>
 
@@ -40,10 +43,10 @@ export function Topbar() {
           id="project-title"
           className="-ml-1 h-6 w-full rounded-[4px] border border-transparent bg-transparent px-1 text-[15.5px] font-semibold text-text outline-none transition-colors hover:bg-white/5 focus:border-accent-border focus:bg-panel"
           type="text"
-          placeholder="未命名工程"
+          placeholder={t("Untitled project")}
           spellCheck={false}
           autoComplete="off"
-          aria-label="工程名称"
+          aria-label={t("Project name")}
           value={project.title}
           onChange={(e) => actions.setProjectTitle(e.target.value)}
           onBlur={(e) => actions.setProjectTitle(e.target.value, true)}
@@ -56,59 +59,59 @@ export function Topbar() {
         />
         <div className="mt-0.5 hidden items-center gap-1.5 whitespace-nowrap text-[12.5px] text-faint sm:flex">
           <span id="project-audio" className="truncate">
-            {audioReady ? audioName || "已载入音频" : "未载入音频"}
+            {audioReady ? audioName || t("Audio loaded") : t("No audio loaded")}
           </span>
           <span className="opacity-60" aria-hidden="true">
             ·
           </span>
-          <span id="project-count" className="flex-none">
-            <NumberTicker value={lineCount} /> 行 · <NumberTicker value={wordCount} /> 字
+          <span id="project-count" className="flex-none tabular-nums">
+            <NumberTicker value={lineCount} /> {t("lines")} · <NumberTicker value={wordCount} /> {t("words")}
           </span>
         </div>
       </div>
 
-      <div className="topbar-actions flex flex-none items-center gap-1 sm:gap-2">
+      <div className="topbar-actions ml-auto flex flex-none items-center justify-end gap-1 sm:gap-2">
         <div
           className="top-action-group flex h-9 items-center gap-0.5 rounded-md border border-border bg-panel p-0.5"
           role="group"
-          aria-label="载入"
+          aria-label={t("Load")}
         >
-          <Tip label="载入音频，或直接拖入文件">
+          <Tip label={t("Load audio, or drop a file anywhere")}>
             <Button
               id="btn-load-audio"
               variant="ghost"
               size="sm"
               className="icon-control h-7 px-2"
-              aria-label="音频"
+              aria-label={t("Audio")}
               onClick={actions.pickAudio}
             >
               <Music2 aria-hidden="true" />
-              <span className="hidden lg:inline">音频</span>
+              <span className="hidden sm:inline">{t("Audio")}</span>
             </Button>
           </Tip>
-          <Tip label="载入歌词：LRC / ELRC / SRT / VTT / TTML / JSON / TXT">
+          <Tip label={t("Load lyrics: LRC / ELRC / SRT / VTT / TTML / JSON / TXT")}>
             <Button
               id="btn-load-lyrics"
               variant="ghost"
               size="sm"
               className="icon-control h-7 px-2"
-              aria-label="歌词"
+              aria-label={t("Lyrics")}
               onClick={actions.pickLyrics}
             >
               <FileText aria-hidden="true" />
-              <span className="hidden lg:inline">歌词</span>
+              <span className="hidden sm:inline">{t("Lyrics")}</span>
             </Button>
           </Tip>
         </div>
 
-        <div className="top-action-group subtle hidden items-center gap-0 sm:flex" role="group" aria-label="历史">
-          <Tip label="撤销 (Ctrl+Z)">
+        <div className="top-action-group subtle hidden items-center gap-0 sm:flex" role="group" aria-label={t("History")}>
+          <Tip label={t("Undo (Ctrl+Z)")}>
             <Button
               id="btn-undo"
               variant="ghost"
               size="icon-sm"
               className="icon-control"
-              aria-label="撤销"
+              aria-label={t("Undo")}
               aria-keyshortcuts="Control+Z"
               disabled={!canUndo}
               onClick={actions.undo}
@@ -116,13 +119,13 @@ export function Topbar() {
               <Undo2 aria-hidden="true" />
             </Button>
           </Tip>
-          <Tip label="重做 (Ctrl+Y)">
+          <Tip label={t("Redo (Ctrl+Y)")}>
             <Button
               id="btn-redo"
               variant="ghost"
               size="icon-sm"
               className="icon-control"
-              aria-label="重做"
+              aria-label={t("Redo")}
               aria-keyshortcuts="Control+Y"
               disabled={!canRedo}
               onClick={actions.redo}
@@ -132,21 +135,33 @@ export function Topbar() {
           </Tip>
         </div>
 
-        <span className="flex-1" />
-
         <ExportMenu
           onExport={actions.doExport}
           onClear={actions.requestClear}
           disabled={false}
         />
 
-        <Tip label="快捷键与帮助">
+        <Tip label={t("Switch interface language")}>
+          <Button
+            id="btn-locale"
+            variant="secondary"
+            size="sm"
+            className="icon-control h-9 gap-1.5 px-2.5"
+            aria-label={`${t("Switch interface language")} · ${locale === "zh" ? "EN" : "中文"}`}
+            onClick={() => actions.setLocale(locale === "zh" ? "en" : "zh")}
+          >
+            <Languages aria-hidden="true" />
+            <span className="hidden text-[12.5px] font-medium sm:inline">{locale === "zh" ? "EN" : "中文"}</span>
+          </Button>
+        </Tip>
+
+        <Tip label={t("Keyboard shortcuts & help")}>
           <Button
             id="btn-help"
             variant="secondary"
             size="icon"
             className={cn("icon-control size-9")}
-            aria-label="快捷键与帮助"
+            aria-label={t("Keyboard shortcuts & help")}
             onClick={actions.openHelp}
           >
             <CircleHelp aria-hidden="true" />

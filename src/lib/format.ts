@@ -1,4 +1,5 @@
 import type { Line, Project, Word } from "./types";
+import { t } from "./i18n";
 
 let idSeq = 1;
 
@@ -32,7 +33,7 @@ export function formatDurationText(sec: number): string {
   sec = Math.max(0, Number(sec) || 0);
   const m = Math.floor(sec / 60);
   const s = Math.round(sec % 60);
-  return m + " 分 " + pad2(s) + " 秒";
+  return t("{m} min {s} s", { m, s: pad2(s) });
 }
 
 export function fmtShift(v: number): string {

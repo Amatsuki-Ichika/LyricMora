@@ -1,0 +1,19 @@
+{
+  "name": "lyricmora-desktop",
+  "productName": "LyricMora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop shell for LyricMora (offline single-file editor + optional local alignment service)",
+  "license": "AGPL-3.0-or-later",
+  "author": "LyricMora contributors",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "package": "node scripts/package.mjs",
+    "postinstall": "node scripts/ensure-electron.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "44.7.2"
+  }
+}

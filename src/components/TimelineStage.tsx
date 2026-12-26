@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { actions } from "@/app/controller";
+import { useT } from "@/lib/useT";
 import { EmptyState } from "./EmptyState";
 
 export function TimelineStage() {
+  const t = useT();
   useEffect(() => {
     actions.mountTimeline();
   }, []);
@@ -11,11 +13,10 @@ export function TimelineStage() {
     <div
       id="timeline"
       role="region"
-      aria-label="歌词时间轴"
+      aria-label={t("Lyric timeline")}
       tabIndex={-1}
       className="relative min-h-0 flex-1 overflow-hidden border-b border-border bg-bg"
     >
-      <canvas id="fx-canvas" aria-hidden="true" />
       <canvas id="bg-canvas" aria-hidden="true" />
 
       <div id="scroller">

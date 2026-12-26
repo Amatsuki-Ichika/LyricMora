@@ -1,10 +1,10 @@
 // Loads the original zero-dependency engines (formats, romaji, beat detection,
-// browser alignment, Web Audio, continuous timeline). They are IIFEs that
-// attach their constructors to window, so they are imported for side effects.
+// Web Audio, continuous timeline). They are IIFEs that attach their
+// constructors to window, so they are imported for side effects.
+import "../lib/i18n";
 import "../../js/formats.js";
 import "../../js/romaji.js";
 import "../../js/beat.js";
-import "../../js/align.js";
 import "../../js/audio.js";
 import "../../js/timeline.js";
 
@@ -13,7 +13,6 @@ export interface LegacyGlobals {
   LyricFormats: any;
   JapaneseRomaji: any;
   BeatDetect: any;
-  LyricAlign: any;
   AudioEngine: any;
   Timeline: any;
 }

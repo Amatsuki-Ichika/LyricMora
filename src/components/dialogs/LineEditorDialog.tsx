@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store";
 import { actions } from "@/app/controller";
 import { lineNumber, lineText } from "@/lib/format";
+import { useT } from "@/lib/useT";
 import {
   Dialog,
   DialogBody,
@@ -22,6 +23,7 @@ export function LineEditorDialog() {
   const line = lineId ? project.lines.find((l) => l.id === lineId) || null : null;
   const [text, setText] = useState("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const t = useT();
 
   useEffect(() => {
     if (open && line) {
@@ -55,9 +57,9 @@ export function LineEditorDialog() {
       >
         <DialogHeader>
           <div>
-            <DialogTitle>编辑第 {line ? lineNumber(project, line) : "?"} 行</DialogTitle>
+            <DialogTitle>{t("Edit line {n}", { n: line ? lineNumber(project, line) : "?" })}</DialogTitle>
             <DialogDescription id="line-editor-desc">
-              用空格分隔每个字/词；增删文字时会优先保留已有时长
+              {t("Separate each word with a space; existing timings are kept when possible")}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -66,9 +68,9 @@ export function LineEditorDialog() {
             ref={areaRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="输入这一行的歌词…"
+            placeholder={t("Enter the lyrics for this line…")}
             spellCheck={false}
-            aria-label="本行歌词文本"
+            aria-label={t("Line lyric text")}
             className="min-h-[132px]"
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -79,12 +81,12 @@ export function LineEditorDialog() {
           />
         </DialogBody>
         <DialogFooter>
-          <span className="mr-auto text-[12px] text-faint">Ctrl+Enter 应用 · 留空则保留一个空白字块</span>
+          <span className="mr-auto text-[12px] text-faint">{t("Ctrl+Enter to apply · leave empty to keep one blank block")}</span>
           <Button variant="secondary" onClick={actions.closeDialog}>
-            取消
+            {t("Cancel")}
           </Button>
           <Button variant="primary" onClick={apply}>
-            应用
+            {t("Apply")}
           </Button>
         </DialogFooter>
       </DialogContent>

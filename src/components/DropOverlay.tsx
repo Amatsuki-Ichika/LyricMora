@@ -1,10 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Download } from "lucide-react";
 import { useApp } from "@/store";
+import { useT } from "@/lib/useT";
 
 export function DropOverlay() {
   const active = useApp((s) => s.dropActive);
   const reduce = useReducedMotion();
+  const t = useT();
   return (
     <AnimatePresence>
       {active ? (
@@ -20,8 +22,8 @@ export function DropOverlay() {
         >
           <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-accent bg-panel px-10 py-8 text-accent shadow-float">
             <Download className="size-7" aria-hidden="true" />
-            <strong className="text-[16px] font-semibold text-text-strong">松开以载入</strong>
-            <span className="text-[12.5px] text-muted">音频或歌词文件</span>
+            <strong className="text-[16px] font-semibold text-text-strong">{t("Drop to load")}</strong>
+            <span className="text-[12.5px] text-muted">{t("Audio or lyric files")}</span>
           </div>
         </motion.div>
       ) : null}

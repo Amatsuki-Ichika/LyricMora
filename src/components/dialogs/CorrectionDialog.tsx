@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/store";
-import { actions, notify } from "@/app/controller";
+import { actions } from "@/app/controller";
 import { allWords } from "@/lib/format";
-import type { CorrectionEngine, CorrectionScope, CorrectionStrength } from "@/lib/types";
+import { useT } from "@/lib/useT";
+import type { CorrectionScope } from "@/lib/types";
 import {
   Dialog,
   DialogBody,
@@ -71,6 +72,7 @@ export function CorrectionDialog() {
   const corrProgress = useApp((s) => s.corrProgress);
   const audioName = useApp((s) => s.audioName);
   const lyricsName = useApp((s) => s.lyricsName);
+  const t = useT();
 
   const open = dialog?.type === "correction";
   const scope: CorrectionScope = dialog?.type === "correction" ? dialog.scope : "all";
@@ -110,32 +112,24 @@ export function CorrectionDialog() {
   }, [project]);
 
   const [scopeValue, setScopeValue] = useState<CorrectionScope>("all");
-  const [engineValue, setEngineValue] = useState<CorrectionEngine>("browser");
-  const [strengthValue, setStrengthValue] = useState<CorrectionStrength>("normal");
   const [anchorManual, setAnchorManual] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setScopeValue(scope === "line" && line ? "line" : "all");
-    setEngineValue(hqReady ? "hq" : "browser");
-    setStrengthValue("normal");
     setAnchorManual(true);
     // Reset only when the dialog opens for a given scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, scope]);
 
-  const isDemo = lyricsName === "示例歌词" || /示例音轨/.test(audioName || "");
-  const effectiveEngine: CorrectionEngine = engineValue === "hq" && !hqReady ? "browser" : engineValue;
+  const isDemo =
+    lyricsName === t("demo.lyricsName") ||
+    lyricsName === "示例歌词" ||
+    /示例音轨|Demo track/.test(audioName || "");
 
   const submit = () => {
-    if (effectiveEngine === "hq" && !hqReady) {
-      notify("本地高精度服务未连接：先运行 启动高精度修正.bat", "error", 4200);
-      return;
-    }
     actions.runCorrection({
       scope: scopeValue,
-      engine: effectiveEngine,
-      strength: strengthValue,
       anchorManual,
       lineId: line ? line.id : null
     });
@@ -158,10 +152,12 @@ export function CorrectionDialog() {
         <DialogHeader>
           <div>
             <DialogTitle>
-              {scope === "line" && line ? "智能修正第 " + lineNo + " 行" : "智能修正逐字时间"}
+              {scope === "line" && line
+                ? t("Correct line {n}", { n: lineNo })
+                : t("Smart-correct word timing")}
             </DialogTitle>
             <DialogDescription id="corr-desc">
-              按人声起音校准每个字的起点，保持你已校准的部分
+              {t("Calibrate each word's start from vocal onsets while keeping your manual edits")}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -171,7 +167,7 @@ export function CorrectionDialog() {
             <DialogBody className="py-6">
               <div className="corr-progress">
                 <div className="corr-stage flex items-center justify-between gap-3 text-[13.5px] text-text-soft">
-                  <span>{corrProgress?.text || "准备音频…"}</span>
+                  <span>{corrProgress?.text || t("Preparing audio…")}</span>
                   <span className="font-mono text-[13px] tabular-nums text-text-strong">{progressPct}%</span>
                 </div>
                 <div className="corr-bar mt-3 h-1.5 overflow-hidden rounded-full bg-range-track">
@@ -181,24 +177,22 @@ export function CorrectionDialog() {
                   />
                 </div>
                 <p className="corr-hint m-0 mt-4 text-[12.5px] leading-relaxed text-muted">
-                  {effectiveEngine === "hq"
-                    ? "本地高精度引擎会先分离人声，再用日语和多语种声学模型逐字对齐；短句在音频里唱了多遍时会自动检测。首次运行需要十几秒，之后同一首歌会直接复用。音频不会离开本机。"
-                    : "首次运行会分析整首音频的人声旋律与起音；之后再修正同一首歌会直接复用结果。分析只在本机浏览器中进行。"}
+                  {t("The local high-accuracy engine separates vocals and aligns each word with Japanese and multilingual acoustic models. Repeated phrases are detected automatically. The first run takes about 10–30 s; later runs reuse the cache. Audio never leaves this machine.")}
                 </p>
               </div>
             </DialogBody>
             <DialogFooter>
-              <span className="mr-auto text-[12px] text-faint">修正过程中关闭窗口会取消本次运行</span>
+              <span className="mr-auto text-[12px] text-faint">{t("Closing the window during correction cancels this run")}</span>
               <Button
                 id="corr-cancel-run"
                 variant="secondary"
                 onClick={actions.cancelCorrection}
                 disabled={corrCancelling}
               >
-                {corrCancelling ? "正在取消…" : "取消"}
+                {corrCancelling ? t("Cancelling…") : t("Cancel")}
               </Button>
               <Button variant="primary" disabled>
-                {effectiveEngine === "hq" ? "对齐中…" : "修正中…"}
+                {t("Aligning…")}
               </Button>
             </DialogFooter>
           </>
@@ -206,35 +200,31 @@ export function CorrectionDialog() {
           <>
             <DialogBody>
               <p className="corr-lead m-0 mb-3.5 text-[13.5px] leading-relaxed text-muted">
-                用逐行音频证据校准每个字的起点。支持<b className="font-medium text-text-strong">浏览器快速分析</b>与
-                <b className="font-medium text-text-strong">本地高精度 CTC</b>
-                ；修正结果会先显示
-                <b className="font-medium text-text-strong">逐行预览</b>
-                ，勾选后再应用。锁定或手动校准过的字会作为锚点保持不动。
+                {t("Calibrate word starts with per-line audio evidence. Correction runs on the local high-accuracy engine (vocal separation + multilingual CTC); results appear in a per-line preview before you apply them. Locked or manually calibrated words stay as anchors.")}
               </p>
 
               <div className="corr-anchors flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-bg/50 px-3 py-2 text-[12.5px] text-muted">
                 <span>
-                  锁定 <b className="font-medium text-text-strong">{counts.locked}</b> 字
+                  {t("stat.locked")} <b className="font-medium text-text-strong">{counts.locked}</b> {t("words")}
                 </span>
                 <span>
-                  手动校准 <b className="font-medium text-text-strong">{counts.manual}</b> 字
+                  {t("stat.manual")} <b className="font-medium text-text-strong">{counts.manual}</b> {t("words")}
                 </span>
                 {counts.locked + counts.manual === 0 ? (
                   <span className="text-faint">
-                    <em className="not-italic">建议先锁定你已经对好的行</em>
+                    <em className="not-italic">{t("Tip: lock the lines you already tuned first")}</em>
                   </span>
                 ) : null}
               </div>
 
               {isDemo ? (
                 <p className="corr-note m-0 mt-2.5 rounded-md border border-amber/35 bg-amber-soft px-3 py-2 text-[12.5px] leading-relaxed text-amber">
-                  当前是合成的示例音轨，没有真实人声；这里的修正只用于演示流程，实际效果请用你的歌曲测试。
+                  {t("This is a synthetic demo track with no real vocals; correction only demonstrates the flow. Try it on your own song for real results.")}
                 </p>
               ) : null}
 
               <div className="corr-group mt-4">
-                <div className="mb-1.5 text-[12px] font-medium tracking-[0.02em] text-muted">修正范围</div>
+                <div className="mb-1.5 text-[12px] font-medium tracking-[0.02em] text-muted">{t("Correction scope")}</div>
                 <RadioGroup
                   value={scopeValue}
                   onValueChange={(v) => setScopeValue(v as CorrectionScope)}
@@ -242,14 +232,14 @@ export function CorrectionDialog() {
                 >
                   <Choice
                     value="all"
-                    label="全曲"
-                    hint="修正所有未锁定的字"
+                    label={t("Whole song")}
+                    hint={t("Correct all unlocked words")}
                     onPick={(v) => setScopeValue(v as CorrectionScope)}
                   />
                   <Choice
                     value="line"
-                    label="当前行"
-                    hint={line ? "第 " + lineNo + " 行" : "需要先选中一行"}
+                    label={t("Current line")}
+                    hint={line ? t("Line {n}", { n: lineNo }) : t("Select a line first")}
                     disabled={!line}
                     onPick={(v) => setScopeValue(v as CorrectionScope)}
                   />
@@ -257,62 +247,42 @@ export function CorrectionDialog() {
               </div>
 
               <div className="corr-group mt-4">
-                <div className="mb-1.5 text-[12px] font-medium tracking-[0.02em] text-muted">修正引擎</div>
-                <RadioGroup
-                  value={effectiveEngine}
-                  onValueChange={(v) => setEngineValue(v as CorrectionEngine)}
-                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                >
-                  <Choice
-                    value="hq"
-                    label="本地高精度"
-                    hint={hqReady ? "人声分离 + 多语种 CTC · 推荐" : "未连接本地服务"}
-                    disabled={!hqReady}
-                    onPick={(v) => setEngineValue(v as CorrectionEngine)}
+                <div className="mb-1.5 text-[12px] font-medium tracking-[0.02em] text-muted">{t("Correction engine")}</div>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-bg/40 px-3 py-2.5 text-[13px]">
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-1.5 flex-none rounded-full", hqReady ? "bg-success" : "bg-faint")}
                   />
-                  <Choice
-                    value="browser"
-                    label="浏览器快速"
-                    hint="无需本地服务 · 更保守"
-                    onPick={(v) => setEngineValue(v as CorrectionEngine)}
-                  />
-                </RadioGroup>
+                  <span className="font-medium text-text-strong">{t("Local high accuracy")}</span>
+                  <span className="text-[12px] text-faint">{t("Vocal separation + multilingual CTC · local service on 127.0.0.1")}</span>
+                  <span
+                    className={cn(
+                      "ml-auto text-[12px]",
+                      hqReady ? "text-success" : hqChecked ? "text-amber" : "text-faint"
+                    )}
+                  >
+                    {hqReady ? t("Connected") : hqChecked ? t("Not connected") : t("Checking…")}
+                  </span>
+                </div>
               </div>
 
-              {effectiveEngine !== "hq" ? (
-                <div className="corr-group mt-4">
-                  <div className="mb-1.5 text-[12px] font-medium tracking-[0.02em] text-muted">修正力度</div>
-                  <RadioGroup
-                    value={strengthValue}
-                    onValueChange={(v) => setStrengthValue(v as CorrectionStrength)}
-                    className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-                  >
-                    <Choice
-                      value="soft"
-                      label="保守"
-                      hint="只修 0.08s 内的小偏差"
-                      onPick={(v) => setStrengthValue(v as CorrectionStrength)}
-                    />
-                    <Choice
-                      value="normal"
-                      label="标准"
-                      hint="适合已大致对齐的工程"
-                      onPick={(v) => setStrengthValue(v as CorrectionStrength)}
-                    />
-                    <Choice
-                      value="strong"
-                      label="强力"
-                      hint="允许更大范围搜索"
-                      onPick={(v) => setStrengthValue(v as CorrectionStrength)}
-                    />
-                  </RadioGroup>
-                </div>
-              ) : null}
-
               {hqChecked && !hqReady ? (
-                <p className="corr-note m-0 mt-3.5 rounded-md border border-amber/35 bg-amber-soft px-3 py-2 text-[12.5px] leading-relaxed text-amber">
-                  未检测到本地高精度服务。双击项目里的“启动高精度修正.bat”后刷新页面，即可用 CTC 模型逐字修正。浏览器快速版仍可直接使用。
-                </p>
+                <div className="corr-note m-0 mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-amber/35 bg-amber-soft px-3 py-2 text-[12.5px] leading-relaxed text-amber">
+                  <span className="min-w-0 flex-1">
+                    {t("Local high-accuracy service not found. Run 启动高精度修正.bat first (the desktop app tries to start it automatically), then check again.")}
+                  </span>
+                  <Button
+                    id="corr-recheck"
+                    variant="secondary"
+                    size="sm"
+                    className="h-7 flex-none px-2.5"
+                    onClick={() => {
+                      void actions.recheckHQ();
+                    }}
+                  >
+                    {t("Check again")}
+                  </Button>
+                </div>
               ) : null}
 
               <label
@@ -326,23 +296,22 @@ export function CorrectionDialog() {
                   className="mt-0.5"
                 />
                 <span>
-                  把<b className="font-medium text-text-strong">手动校准过</b>
-                  的字也当作锚点（推荐）。之后你在时间轴上拖动或用检查器改时间，都会自动记为手动校准。
+                  {t("Treat manually calibrated words as anchors (recommended). Dragging on the timeline or editing timing in the inspector marks a word as manually calibrated.")}
                 </span>
               </label>
 
               <p className="corr-note m-0 mt-3 text-[12px] leading-relaxed text-faint">
-                浏览器快速版完全在本页分析；本地高精度版连接 127.0.0.1 的本地服务，先分离人声再逐字对齐，首次约 10–30 秒，同一首歌会缓存。两种方式都不会把音频上传到互联网。
+                {t("Correction runs on the local service at 127.0.0.1: vocals are separated then aligned word by word; the first run takes about 10–30 s and is cached per song. Audio is never uploaded.")}
               </p>
             </DialogBody>
 
             <DialogFooter>
-              <span className="mr-auto text-[12px] text-faint">Ctrl+Z 可整体撤销本次修正</span>
+              <span className="mr-auto text-[12px] text-faint">{t("Ctrl+Z undoes the whole correction")}</span>
               <Button id="corr-cancel" variant="secondary" onClick={actions.closeDialog}>
-                取消
+                {t("Cancel")}
               </Button>
-              <Button id="corr-run" variant="primary" onClick={submit}>
-                开始修正
+              <Button id="corr-run" variant="primary" onClick={submit} disabled={!hqReady}>
+                {t("Start correction")}
               </Button>
             </DialogFooter>
           </>
