@@ -5,7 +5,7 @@
  *   node design/github-preview/build.mjs
  *   -> design/github-preview/index.html
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const REPO_URL = "https://github.com/Amatsuki-Ichika/LyricMora";
@@ -565,9 +565,27 @@ const readmeHtml = renderMarkdown(readmeMd);
 const readmeZhHtml = renderMarkdown(readmeZhMd);
 const releaseHtml = renderMarkdown(releaseMd);
 
+const formatSize = (bytes) => {
+  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+};
+const builtAssetSize = (relPath, fallback) => {
+  const full = path.join(root, relPath);
+  return existsSync(full) ? formatSize(statSync(full).size) : fallback;
+};
+
 const ASSETS = [
-  ["package", `LyricMora-${RELEASE_VERSION}-win32-x64.zip`, "131 MB"],
-  ["file", `LyricMora-${RELEASE_VERSION}-web.zip`, "412 KB"],
+  [
+    "package",
+    `LyricMora-${RELEASE_VERSION}-win32-x64.zip`,
+    builtAssetSize(`desktop/release/LyricMora-${RELEASE_VERSION}-win32-x64.zip`, "131 MB")
+  ],
+  [
+    "file",
+    `LyricMora-${RELEASE_VERSION}-web.zip`,
+    builtAssetSize(`dist/LyricMora-${RELEASE_VERSION}-web.zip`, "412 KB")
+  ],
   ["archive", "Source code (zip)", "12.4 MB"],
   ["archive", "Source code (tar.gz)", "11.8 MB"]
 ];

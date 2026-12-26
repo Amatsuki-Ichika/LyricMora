@@ -30,10 +30,10 @@ The release body is assembled in this order:
 
 ## Release assets
 
-The release page links these assets (the local mock shows illustrative sizes; align them when attaching real files):
+The release page links these assets (the local mock reads the built zip sizes when present and otherwise shows illustrative sizes):
 
-- `LyricMora-<version>-win32-x64.zip` — zip the contents of `desktop/release/LyricMora-win32-x64/` produced by `npm run desktop:package`; run `LyricMora.exe`. Python dependencies and model weights are not bundled (see [HQ_ALIGN.md](HQ_ALIGN.md) and [desktop/README.md](../desktop/README.md)).
-- `LyricMora-<version>-web.zip` — zip `dist/index.html` produced by `npm run build`; open the extracted `index.html` directly in a browser.
+- `LyricMora-<version>-win32-x64.zip` — zip the contents of `desktop/release/LyricMora-win32-x64/` produced by `npm run desktop:package`; run `LyricMora.exe`. Python dependencies and model weights are not bundled (see [HQ_ALIGN.md](HQ_ALIGN.md) and [desktop/README.md](../desktop/README.md)). Local build output: `desktop/release/LyricMora-<version>-win32-x64.zip`.
+- `LyricMora-<version>-web.zip` — zip `dist/index.html` produced by `npm run build`; open the extracted `index.html` directly in a browser. Local build output: `dist/LyricMora-<version>-web.zip`.
 - Source code (zip / tar.gz) — generated automatically by GitHub for the tag.
 
 ## README header and badges
