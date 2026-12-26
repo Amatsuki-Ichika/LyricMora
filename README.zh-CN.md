@@ -44,7 +44,7 @@
 
 ### 桌面应用（Windows 10/11 x64）
 
-运行 `desktop\release\LyricMora-win32-x64\LyricMora.exe` 或根目录 `启动 LyricMora.bat`。下载包只包含桌面应用本身，不包含 Python 依赖与模型权重。当本机可用 Python 3.12 环境具备 `uvicorn` / `fastapi` / `python-multipart` 且模型可用时，应用会在后台自动启动本地高精度服务：源码环境把模型放在 `tools/hq-align/models/`，打包版放在 `%APPDATA%\LyricMora\hq-align\models\`（或在 `%APPDATA%\LyricMora\config.json` 设置 `hqDir`，详见 [desktop/README.md](desktop/README.md)）。缺少环境或模型时编辑器仍可正常打开并使用全部编辑功能，但 **Correct** 需要该服务。
+运行 `desktop\release\LyricMora-win32-x64\LyricMora.exe`。下载包只包含桌面应用本身，不包含 Python 依赖与模型权重。当本机可用 Python 3.12 环境具备 `uvicorn` / `fastapi` / `python-multipart` 且模型可用时，应用会在后台自动启动本地高精度服务：源码环境把模型放在 `tools/hq-align/models/`，打包版放在 `%APPDATA%\LyricMora\hq-align\models\`（或在 `%APPDATA%\LyricMora\config.json` 设置 `hqDir`，详见 [desktop/README.md](desktop/README.md)）。缺少环境或模型时编辑器仍可正常打开并使用全部编辑功能，但 **Correct** 需要该服务。
 
 ```powershell
 npm install
@@ -68,7 +68,13 @@ npm run build      # -> dist/index.html
 pip install -r tools/hq-align/requirements.txt
 ```
 
-按 [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md) 准备模型，然后双击 `启动高精度修正.bat`（或直接使用桌面版）。在编辑器中点击 **Correct**，确认显示 **Connected** 后再开始修正。
+按 [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md) 准备模型，然后启动桌面版（Python 与模型可用时会自动启动服务），或在 `tools/hq-align` 中手动启动服务：
+
+```powershell
+python -m uvicorn server:app --host 127.0.0.1 --port 8765
+```
+
+在编辑器中点击 **Correct**，确认显示 **Connected** 后再开始修正。
 
 ## 开发
 

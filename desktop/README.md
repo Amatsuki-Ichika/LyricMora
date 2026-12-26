@@ -13,7 +13,7 @@ npm run desktop                # run the desktop shell in dev
 npm run desktop:package        # package -> desktop/release/LyricMora-win32-x64/LyricMora.exe
 ```
 
-The packaged app can be started directly via `desktop\release\LyricMora-win32-x64\LyricMora.exe` or the root `启动 LyricMora.bat`. `desktop/node_modules/`, `desktop/release/` and `desktop/.stage/` are ignored by `.gitignore`.
+The packaged app can be started directly via `desktop\release\LyricMora-win32-x64\LyricMora.exe`. `desktop/node_modules/`, `desktop/release/` and `desktop/.stage/` are ignored by `.gitignore`.
 
 > Electron 44's npm package has no postinstall; `npm --prefix desktop install` runs `scripts/ensure-electron.mjs`, which extracts `electron-v44.7.2-win32-x64.zip` from the local Electron cache or `ELECTRON_ZIP_DIR`, falling back to Electron's official `install.js` download when no cache is found. If the binary is still missing, run `node desktop/node_modules/electron/install.js` manually.
 ## Main process behavior (`main.cjs`)

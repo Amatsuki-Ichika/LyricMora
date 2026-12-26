@@ -62,9 +62,8 @@ LyricMora is a per-word lyric timing editor: the frontend uses **React 19 + Vite
 | `design/screens/` | Grayscale pass and neutral + cobalt final design screenshots |
 | `design/github-preview/` | Local mock of the GitHub README / Release pages (`npm run mock:github`) |
 | `tools/hq-align/engine.py` | Local high-accuracy alignment core |
-| `tools/hq-align/server.py` | FastAPI bridge: `/api/ping`, `/api/align`; serves `dist/index.html` when present; optional `python-path.txt` selects Python (ignored) |
+| `tools/hq-align/server.py` | FastAPI bridge: `/api/ping`, `/api/align`; serves the explicit `dist/` directory when `dist/index.html` exists; accepts local origins only |
 | `desktop/` | Electron shell: `main.cjs` (`app://` protocol, `titleBarOverlay` dark integrated title bar, window state, save dialogs, HQ service lifecycle, single instance, `desktop:menu` and `desktop:locale` IPC), `preload.cjs` (`window.lyricmoraDesktop` bridge), `scripts/package.mjs` (packages to `desktop/release/`), `scripts/ensure-electron.mjs`, `assets/` icons (same Lucide `AudioLines` mark as the web brand), `package.json` |
-| `启动 LyricMora.bat` / `启动高精度修正.bat` | Windows launchers: the first prefers the packaged exe and falls back to the browser offline build; the second validates Python deps (`LYRICMORA_PYTHON` / `.venv` / `python-path.txt` / `python`) and starts the desktop shell or local `uvicorn` |
 | `tests/smoke.spec.js` | Playwright smoke/UI acceptance tests (three-line HUD geometry, dnd-kit word order, local correction preview with mocked local service, export download, responsive labels, language switching) |
 | `tests/accessibility.spec.js` | axe-core audit (desktop states + mobile empty/demo) |
 | `tests/build.spec.js` | Single-file `dist/index.html` `file://` offline check |
@@ -121,7 +120,7 @@ npm run design:screens
 npm run mock:github
 ```
 
-> `启动高精度修正.bat` resolves Python in the order `LYRICMORA_PYTHON` → project `.venv` → `tools\hq-align\.venv` → `tools\hq-align\python-path.txt` → `python`, validating `uvicorn / fastapi / multipart` first and printing a clear install hint on failure. `tools/hq-align\python-path.txt` is a git-ignored local file containing one `python.exe` path; never commit it. If `dist/index.html` is missing the script runs `npm run build` first.
+> The desktop app resolves Python in the order `LYRICMORA_PYTHON` → `config.json` `python` → `python-path.txt` → `hqDir/.venv` → project `.venv` → `py -3.12` / `py -3` / `python` / `python3`, validating `uvicorn / fastapi / multipart` before starting the local service in the background. `tools/hq-align\python-path.txt` is a git-ignored local file containing one `python.exe` path; never commit it. If no compatible Python is found, the desktop app still opens; start the service manually with the `uvicorn` command above when needed.
 
 ## Workflow before changing code
 

@@ -25,4 +25,4 @@ Short, user-facing update notes for the GitHub Releases page, grouped as Added /
 - Smart correction uses only the local high-accuracy engine; the browser quick aligner, strength selector and engine picker were removed.
 - Removed the spectrum background feature and the playhead toggle; the big playhead is always shown.
 - README and release notes were shortened; detailed documentation moved to `docs/`.
-- Local high-accuracy correction requires the local Python service and model weights, which are not bundled in the release archives; see [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md).
+- Local high-accuracy correction requires the local Python service and model weights, which are not bundled in the release archives; start the service through the desktop app or manually from `tools/hq-align` as described in [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md).

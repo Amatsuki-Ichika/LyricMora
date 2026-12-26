@@ -269,7 +269,7 @@ export function CorrectionDialog() {
               {hqChecked && !hqReady ? (
                 <div className="corr-note m-0 mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-amber/35 bg-amber-soft px-3 py-2 text-[12.5px] leading-relaxed text-amber">
                   <span className="min-w-0 flex-1">
-                    {t("Local high-accuracy service not found. Run 启动高精度修正.bat first (the desktop app tries to start it automatically), then check again.")}
+                    {t("Local high-accuracy service not found. Start the desktop app or run the local service (python -m uvicorn server:app --host 127.0.0.1 --port 8765 in tools/hq-align), then check again.")}
                   </span>
                   <Button
                     id="corr-recheck"

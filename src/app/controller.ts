@@ -1656,7 +1656,7 @@ function runCorrection(opts: CorrectionOpts): void {
   if (corrRunning) return;
   if (!st().hqReady) {
     checkHQ(true);
-    notify(tr("Local high-accuracy service is not connected: run 启动高精度修正.bat first"), "error", 4200);
+    notify(tr("Local high-accuracy service is not connected: start the desktop app or run the local service first"), "error", 4200);
     return;
   }
   corrRunning = true;

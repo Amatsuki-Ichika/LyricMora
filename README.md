@@ -44,7 +44,7 @@
 
 ### Desktop app (Windows 10/11 x64)
 
-Run `desktop\release\LyricMora-win32-x64\LyricMora.exe` or the root `启动 LyricMora.bat`. The download contains the desktop app only — Python dependencies and model weights are not bundled. On launch the app starts the local high-accuracy service automatically when a Python 3.12 environment with `uvicorn` / `fastapi` / `python-multipart` and local models are available: place models under `tools/hq-align/models/` in a source checkout, or under `%APPDATA%\LyricMora\hq-align\models\` for the packaged app (or set `hqDir` in `%APPDATA%\LyricMora\config.json`; see [desktop/README.md](desktop/README.md)). Without them the editor still opens normally with every editing feature; **Correct** requires the service.
+Run `desktop\release\LyricMora-win32-x64\LyricMora.exe`. The download contains the desktop app only — Python dependencies and model weights are not bundled. On launch the app starts the local high-accuracy service automatically when a Python 3.12 environment with `uvicorn` / `fastapi` / `python-multipart` and local models are available: place models under `tools/hq-align/models/` in a source checkout, or under `%APPDATA%\LyricMora\hq-align\models\` for the packaged app (or set `hqDir` in `%APPDATA%\LyricMora\config.json`; see [desktop/README.md](desktop/README.md)). Without them the editor still opens normally with every editing feature; **Correct** requires the service.
 
 ```powershell
 npm install
@@ -68,7 +68,13 @@ Open `dist/index.html` directly in a modern browser; `npm run dev` serves `http:
 pip install -r tools/hq-align/requirements.txt
 ```
 
-Place the models as described in [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md), then double-click `启动高精度修正.bat` (or use the desktop app). In the editor click **Correct** and wait for **Connected** before starting.
+Place the models as described in [docs/HQ_ALIGN.md](docs/HQ_ALIGN.md), then launch the desktop app (it starts the service automatically when Python and the models are available) or start the service manually from `tools/hq-align`:
+
+```powershell
+python -m uvicorn server:app --host 127.0.0.1 --port 8765
+```
+
+In the editor click **Correct** and wait for **Connected** before starting.
 
 ## Development
 

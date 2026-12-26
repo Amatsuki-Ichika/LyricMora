@@ -1,9 +1,14 @@
 # Local AI models and caches (large, machine-specific, re-downloadable)
 tools/hq-align/models/
 tools/hq-align/.cache/
-tools/hq-align/__pycache__/
 *.vocals16.npy
 *.npy
+*.pt
+*.pth
+*.th
+*.ckpt
+*.onnx
+*.safetensors
 
 # Copyrighted user/test media — never commit audio or alignment previews
 *.ctc-preview.lrc
@@ -21,60 +26,154 @@ tools/hq-align/__pycache__/
 *.webm
 *.mp4
 
-# Python
+# Python (github/gitignore Python template, trimmed to what applies here)
+__pycache__/
+*.py[codz]
+*$py.class
 .venv/
 venv/
-__pycache__/
-*.py[cod]
-*$py.class
+env/
+env.bak/
+venv.bak/
+build/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+sdist/
+wheels/
+share/python-wheels/
 *.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.py.cover
+*.so
+*.mo
+*.pot
+.pdm-python
+.pdm-build/
 
-# Node / frontend tooling
+# Node / frontend tooling (github/gitignore Node template + project tools)
 node_modules/
 dist/
 dist-ssr/
 coverage/
+*.lcov
+.nyc_output/
 .playwright/
 playwright-report/
 test-results/
 blob-report/
 .storybook-out/
 storybook-static/
-*.tsbuildinfo
 .vite/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+*.pid
+*.seed
+*.pid.lock
 .eslintcache
+.stylelintcache
+.npm/
+.node_repl_history
+*.tgz
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Local scratch and evaluation output
 .align-eval/
-.cache/
 tmp/
 *.log
 *.tmp
+*.bak
 
 # Generated GitHub preview (rebuild with `npm run mock:github`)
 design/github-preview/index.html
 
-# Environment, secrets and OS/editor files
+# Environment and secrets
 .env
 .env.*
 !.env.example
+*.local
+
+# OS files (github/gitignore Global templates)
 .DS_Store
+.AppleDouble
+.LSOverride
+.localized
+._*
+.Spotlight-V100/
+.Trashes/
+.fseventsd/
+.TemporaryItems/
+.VolumeIcon.icns
+.DocumentRevisions-V100/
+__MACOSX/
 Thumbs.db
-desktop.ini
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+*.lnk
+*.stackdump
+$RECYCLE.BIN/
+.directory
+.Trash/
+.Trash-*
+.fuse_hidden*
+.nfs*
+nohup.out
+
+# Editors / IDEs
 .idea/
+*.iml
+*.iws
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json.example
+.zed/
+.fleet/
+*.sublime-project
+*.sublime-workspace
+.history/
 *.swp
 *~
 
-# Local Claude Code state (shared CLAUDE.md and .claude/launch.json stay tracked)
-.claude/settings.local.json
-.claude/worktrees/
-.claude/todos/
+# AI agents and assistants — local state only (github/gitignore Global/Agents template);
+# shared contributor guides such as AGENTS.md and CLAUDE.md stay tracked
+.claude/
+CLAUDE.local.md
+.codex/
+.cursor/
+.windsurf/
+.continue/
+.cline/
+.gemini/
+.gemini-clipboard/
+gemini-debug.log
+.aider.input.history
+.aider.chat.history.md
+.aider.llm.history
+.aider.tags.cache.v*
+.playwright-mcp/
+.remember/
+.superpowers/
 
 # Desktop shell (Electron) dependencies and packaged output
 desktop/node_modules/
