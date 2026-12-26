@@ -34,7 +34,7 @@ LyricMora is a per-word lyric timing editor: the frontend uses **React 19 + Vite
 | --- | --- |
 | `index.html` | Vite entry template (loads `/src/main.tsx` in dev) |
 | `README.md` / `README.zh-CN.md` | English primary README and Simplified Chinese translation |
-| `RELEASE_NOTES.md` | Short release-page update notes per version (Added / Fixed / Changed; see `docs/RELEASE.md`) |
+| `RELEASE_NOTES.md` | Short release-page notes per version (flat first-release highlights, then Added / Fixed / Changed; see `docs/RELEASE.md`) |
 | `src/main.tsx` / `src/App.tsx` | React mount and layout: Topbar / TimelineToolbar / LyricsHud / TimelineStage / Inspector / Player / Dialogs / DropOverlay / Toaster |
 | `src/store.ts` | Minimal external store: `getState`, `setState`, `useApp(selector)` (`useSyncExternalStore`) |
 | `src/app/controller.ts` | App controller: undo/redo, playback and metronome, timeline mount, selection, editing, file loading, persistence, HQ ping, correction flow, export, shortcuts, drag/drop, locale switching |
@@ -131,7 +131,7 @@ npm run mock:github
    - Alignment engine: run `py_compile` and regress on at least two test songs of different languages/styles (below).
    - UI changes: check desktop (1440×900, 1024×768) and narrow (390×844, 320×844), plus `prefers-reduced-motion`, visible keyboard focus and the three-line HUD never covering other elements; update/add Storybook stories and run `npm run build-storybook` if component states change.
    - Token/layout changes: run `npm run design:penpot` and regenerate grayscale/color screenshots (see `design/penpot/README.md`).
-4. **Sync documentation**: when behavior, APIs or commands change, update `README.md` (English primary), `README.zh-CN.md` when user-facing behavior changes, the relevant `docs/*.md` and `[Unreleased]` in `CHANGELOG.md`; for user-facing changes also add a short `[Unreleased]` entry to `RELEASE_NOTES.md` following `docs/RELEASE.md` (release body: two `for-the-badge` download buttons first, short Added / Fixed / Changed bullets, full changelog link last).
+4. **Sync documentation**: when behavior, APIs or commands change, update `README.md` (English primary), `README.zh-CN.md` when user-facing behavior changes, the relevant `docs/*.md` and `[Unreleased]` in `CHANGELOG.md`; for user-facing changes also add a short `[Unreleased]` entry to `RELEASE_NOTES.md` following `docs/RELEASE.md` (release body: two `for-the-badge` download buttons first, short notes — flat first-release highlights, later Added / Fixed / Changed — full changelog link last).
 5. **Commit**: only when the user explicitly asks; use Conventional Commits (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`, `chore:`).
 
 ## Frontend design rules (summary; full rules in `DESIGN.md`)

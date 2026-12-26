@@ -1,6 +1,6 @@
 # Release Notes and Release Page Format
 
-This document is the single reference for release-page copy, README badges and their preview. The release page follows the short update-log format (variant A) chosen in the design review; `design/github-preview/index.html` (built by `npm run mock:github`) is the local preview used to check it.
+This document is the single reference for release-page copy, README badges and their preview. The release page follows the short release-notes format chosen in the design review; `design/github-preview/index.html` (built by `npm run mock:github`) is the local preview used to check it.
 
 ## Release page body
 
@@ -22,7 +22,7 @@ The release body is assembled in this order:
 
    Both link to the release's assets (or `/releases/latest` while the tag is not yet published).
 
-2. **Short update log** from [RELEASE_NOTES.md](../RELEASE_NOTES.md) for the release version, in `### Added`, `### Fixed`, `### Changed` order (the CHANGELOG grouping). Keep every bullet to one or two short sentences, written for users, in English with the English UI labels; leave implementation details, limits and defaults in `CHANGELOG.md`. Three to five bullets per group is typical. Tagged versions use their own section (`## [<version>] - <date>`); a release candidate without a versioned section may use `[Unreleased]`; if `RELEASE_NOTES.md` has no entry for the version, fall back to the matching `CHANGELOG.md` section instead of failing.
+2. **Short notes** from [RELEASE_NOTES.md](../RELEASE_NOTES.md) for the release version. The first public release uses a short intro sentence and a flat list of highlights (no `### Added` / `### Fixed` / `### Changed` headings, since there is no earlier public version to compare against). Later releases use `### Added`, `### Fixed`, `### Changed` in that order (the CHANGELOG grouping). Keep every bullet to one or two short sentences, written for users, in English with the English UI labels; leave implementation details, limits and defaults in `CHANGELOG.md`. Three to five bullets per group is typical. Tagged versions use their own section (`## [<version>] - <date>`); a release candidate without a versioned section may use `[Unreleased]`; if `RELEASE_NOTES.md` has no entry for the version, fall back to the matching `CHANGELOG.md` section instead of failing.
 
 3. **Links last.** Add `**Full changelog**: [CHANGELOG.md](https://github.com/Amatsuki-Ichika/LyricMora/blob/main/CHANGELOG.md)` and, once a previous stable tag exists, a compare link (`compare/vPREV...vTHIS`); for the first release link the releases page. A pre-release body adds one line noting that it is a pre-release after the links. Do not list commits.
 

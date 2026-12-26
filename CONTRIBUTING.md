@@ -89,9 +89,9 @@ Before sending a PR, please confirm at least:
 
 ## Releases
 
-Release-page copy follows the short update-log format specified in [docs/RELEASE.md](docs/RELEASE.md) (variant A; check it with `npm run mock:github`):
+Release-page copy follows the short release-notes format specified in [docs/RELEASE.md](docs/RELEASE.md) (check it with `npm run mock:github`):
 
-- The release body starts with two shields.io `for-the-badge` download buttons (Windows x64, offline web; same-hue two-tone pairs, darker left, lighter right), followed by the version's short `### Added` / `### Fixed` / `### Changed` list from `RELEASE_NOTES.md`, then the full changelog link and (when a previous stable tag exists) a compare link.
+- The release body starts with two shields.io `for-the-badge` download buttons (Windows x64, offline web; same-hue two-tone pairs, darker left, lighter right), followed by the version's short notes from `RELEASE_NOTES.md` — a flat highlights list for the first public release, and `### Added` / `### Fixed` / `### Changed` sections for later releases — then the full changelog link and (when a previous stable tag exists) a compare link.
 - Keep `RELEASE_NOTES.md` to short, user-facing English bullets with English UI labels; the exhaustive record stays in `CHANGELOG.md`.
 - Before tagging a stable release, move the `[Unreleased]` sections of both `CHANGELOG.md` and `RELEASE_NOTES.md` into `## [<version>] - <date>`, then run `npm run mock:github` and check the README (EN / 中文) and Release views in light and dark themes.
 
