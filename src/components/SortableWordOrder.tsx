@@ -16,6 +16,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { actions } from "@/app/controller";
+import { useT } from "@/lib/useT";
 import type { Word } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ function SortableRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: word.id
   });
+  const t = useT();
   return (
     <li
       ref={setNodeRef}
@@ -47,7 +49,7 @@ function SortableRow({
         type="button"
         {...attributes}
         {...listeners}
-        aria-label={"拖动调整「" + (word.text || "空白占位") + "」的顺序"}
+        aria-label={t("Reorder “{text}”", { text: word.text || t("Blank slot") })}
         className="inline-grid size-5 flex-none cursor-grab touch-none place-items-center rounded-[4px] text-faint outline-none hover:bg-white/5 hover:text-text-strong focus-visible:ring-2 focus-visible:ring-accent/60 active:cursor-grabbing"
       >
         <GripVertical className="size-3.5" aria-hidden="true" />
@@ -59,9 +61,9 @@ function SortableRow({
         type="button"
         className="min-w-0 flex-1 truncate text-left font-medium text-text-soft outline-none hover:text-text-strong focus-visible:ring-2 focus-visible:ring-accent/50"
         onClick={() => onSelect?.(word.id)}
-        title="选中这个字"
+        title={t("Select this word")}
       >
-        {word.text || "（空）"}
+        {word.text || t("(empty)")}
       </button>
       <span className={cn("flex-none font-mono text-[11px] tabular-nums", selected ? "text-muted" : "text-faint")}>
         {word.start.toFixed(2)}s
@@ -84,6 +86,7 @@ export function SortableWordOrder({
   onReorder?: (lineId: string, activeId: string, overId: string) => void;
 }) {
   const sorted = words.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+  const t = useT();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -98,8 +101,8 @@ export function SortableWordOrder({
   return (
     <div className="mt-3">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium tracking-[0.02em] text-muted">字序</span>
-        <span className="text-[11.5px] text-faint">拖动调整顺序，时间槽依次重排</span>
+        <span className="text-[12px] font-medium tracking-[0.02em] text-muted">{t("Word order")}</span>
+        <span className="text-[11.5px] text-faint">{t("Drag to reorder; timing slots follow")}</span>
       </div>
       <DndContext
         sensors={sensors}
@@ -107,15 +110,15 @@ export function SortableWordOrder({
         onDragEnd={onDragEnd}
         accessibility={{
           announcements: {
-            onDragStart: ({ active }) => "已拿起 " + String(active.id),
-            onDragOver: ({ over }) => (over ? "移动到 " + String(over.id) + " 的位置" : ""),
-            onDragEnd: ({ over }) => (over ? "已放到 " + String(over.id) + " 的位置" : "已放下"),
-            onDragCancel: () => "已取消排序"
+            onDragStart: ({ active }) => t("Picked up {id}", { id: String(active.id) }),
+            onDragOver: ({ over }) => (over ? t("Moved over {id}", { id: String(over.id) }) : ""),
+            onDragEnd: ({ over }) => (over ? t("Dropped at {id}", { id: String(over.id) }) : t("Dropped")),
+            onDragCancel: () => t("Reordering cancelled")
           }
         }}
       >
         <SortableContext items={sorted.map((w) => w.id)} strategy={verticalListSortingStrategy}>
-          <ul tabIndex={0} className="max-h-[146px] space-y-1 overflow-y-auto rounded-sm pr-1 outline-none focus-visible:ring-2 focus-visible:ring-accent/40" aria-label="本行字序">
+          <ul tabIndex={0} className="max-h-[146px] space-y-1 overflow-y-auto rounded-sm pr-1 outline-none focus-visible:ring-2 focus-visible:ring-accent/40" aria-label={t("Line word order")}>
             {sorted.map((w, i) => (
               <SortableRow
                 key={w.id}

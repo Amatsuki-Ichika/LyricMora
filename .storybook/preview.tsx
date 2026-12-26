@@ -6,13 +6,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 export const globalTypes = {
   theme: {
     name: "Theme",
-    description: "Stage 1 pure grayscale pass vs Stage 2 monochrome-first Signal Desk palette",
+    description: "Stage 1 pure grayscale pass vs Stage 2 neutral charcoal + single cobalt-blue primary (de-ai-ui)",
     defaultValue: "color",
     toolbar: {
       icon: "paintbrush",
       items: [
-        { value: "color", title: "Color · 黑白主色 + 强调色" },
-        { value: "mono", title: "Mono · 纯灰度" }
+        { value: "color", title: "Color · neutral + cobalt" },
+        { value: "mono", title: "Mono · grayscale" }
       ],
       dynamicTitle: true
     }

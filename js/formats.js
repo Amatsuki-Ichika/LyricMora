@@ -1,16 +1,21 @@
 /* =========================================================
-   LyricFlow · 歌词格式引擎
-   统一内部模型：
+   LyricMora · Lyric Format Engine
+   Unified internal model:
      line = { part: string, words: [{ text, start, end }] }
-     time = 秒 (float)
+     time = seconds (float)
    ========================================================= */
 (function () {
   "use strict";
 
+  function tr(key, vars) {
+    var i18n = window.LyricMoraI18n;
+    return i18n && typeof i18n.t === "function" ? i18n.t(key, vars) : key;
+  }
+
   var CJK_RE = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/;
   var PUNCT_ONLY_RE = /^[\s\p{P}\p{S}]+$/u;
 
-  /* ---------------- 时间工具 ---------------- */
+  /* ---------------- Time helpers ---------------- */
 
   function timeToSec(value) {
     if (typeof value === "number" && isFinite(value)) return value;
@@ -21,7 +26,7 @@
     if (/^-?\d+(\.\d+)?s$/i.test(s)) return parseFloat(s);
     var parts = s.split(":");
     if (parts.length === 4) {
-      // TTML 帧时间 hh:mm:ss:ff（按 25fps 近似）
+      // TTML frame time hh:mm:ss:ff (approximated at 25fps)
       return num(parts[0]) * 3600 + num(parts[1]) * 60 + num(parts[2]) + num(parts[3]) / 25;
     }
     if (parts.length === 3) {
@@ -77,7 +82,7 @@
     return fmtVtt(Math.max(0, sec));
   }
 
-  /* ---------------- 分词与拼接 ---------------- */
+  /* ---------------- Tokenization and joining ---------------- */
 
   var segmenter = null;
   try {
@@ -97,7 +102,7 @@
         for (var item of it) {
           var seg = String(item.segment || "").trim();
           if (!seg) continue;
-          // 中日韩文本里的单个标点会单独成段，交给下方合并
+          // Single punctuation in CJK text becomes its own segment and is merged below
           arr.push(seg);
         }
         raw = arr;
@@ -141,7 +146,7 @@
       var prev = out.slice(-1);
       var first = t[0];
       var attach = /^[\p{P}\p{S}]/u.test(first) || /^[\p{P}\p{S}]$/u.test(prev);
-      // 中文与标点直接相连；西文单词之间补空格
+      // CJK and punctuation join directly; Latin words get spaces between them
       if (isCjk(first) || isCjk(prev) || attach) out += t;
       else out += " " + t;
     }
@@ -229,7 +234,7 @@
     if (!matches.length) return null;
     var words = [];
 
-    // 行首第一个时间标签之前的文字：属于第一个字，从行时间开始
+    // Text before the first timestamp: belongs to the first word, starting at line time
     var leadingClean = cleanInlineText(text.slice(0, matches[0].index));
     if (leadingClean) {
       var leadStart = lineStart != null ? lineStart : Math.max(0, matches[0].time - 0.3);
@@ -244,7 +249,7 @@
       var segment = text.slice(matches[i].index + matches[i].length, endIdx);
       var clean = cleanInlineText(segment);
       if (!clean) {
-        // 收尾时间戳：闭合前一个词
+        // Closing timestamp: close the previous word
         if (words.length && !(words[words.length - 1].end > words[words.length - 1].start)) {
           words[words.length - 1].end = start;
         }
@@ -532,10 +537,10 @@
     try {
       doc = new DOMParser().parseFromString(String(content), "text/xml");
     } catch (e) {
-      throw new Error("无法解析 XML/TTML");
+      throw new Error(tr("Failed to parse XML/TTML"));
     }
     if (!doc || !doc.documentElement || doc.getElementsByTagName("parsererror").length) {
-      throw new Error("XML 结构有误，请检查 TTML 文件");
+      throw new Error(tr("Malformed XML structure — check the TTML file"));
     }
 
     var title = "";
@@ -558,14 +563,14 @@
       }
       if (!tokens.length) continue;
 
-      // 确定段落窗口
+      // Determine the section window
       var timedStarts = tokens.map(function (t) { return t.span && t.span.start; }).filter(function (v) { return v != null; });
       var timedEnds = tokens.map(function (t) { return t.span && t.span.end; }).filter(function (v) { return v != null; });
       var pStart = pTiming.start != null ? pTiming.start : (timedStarts.length ? Math.min.apply(null, timedStarts) : 0);
       var pEnd = pTiming.end != null ? pTiming.end : (timedEnds.length ? Math.max.apply(null, timedEnds) : null);
       if (pEnd == null || !(pEnd > pStart)) pEnd = pStart + Math.max(1.2, tokens.length * 0.35);
 
-      // 分配无时间信息的分段
+      // Distribute segments without timing information
       fillTtmlTokenTimes(tokens, pStart, pEnd);
 
       var words = [];
@@ -590,7 +595,7 @@
     var i = 0;
     while (i < tokens.length) {
       if (tokens[i].span) {
-        // 同一时间窗内均分
+        // Evenly divide within the same time window
         var j = i;
         while (j < tokens.length && tokens[j].span === tokens[i].span) j++;
         var span = tokens[i].span;
@@ -608,7 +613,7 @@
       i++;
     }
 
-    // 剩余完全没有时间信息的 token：夹在前后已知时间之间
+    // Remaining tokens with no timing: interpolate between known neighbors
     var idx = 0;
     while (idx < tokens.length) {
       if (tokens[idx].start != null) { idx++; continue; }
@@ -648,7 +653,7 @@
     try {
       data = JSON.parse(String(content));
     } catch (e) {
-      throw new Error("JSON 格式有误");
+      throw new Error(tr("Malformed JSON"));
     }
     var title = "";
     var artist = "";
@@ -672,7 +677,7 @@
         });
       }
     }
-    if (!rawLines) throw new Error("JSON 里没有找到歌词行（lines / cues）");
+    if (!rawLines) throw new Error(tr("No lyric lines found in JSON (lines / cues)"));
 
     var lines = [];
     rawLines.forEach(function (raw) {
@@ -714,7 +719,7 @@
         if (!isFinite(start)) start = 0;
         if (!isFinite(end) || end <= start) end = start + Math.max(1, words.length * 0.35);
 
-        // 缺失时间的词插值
+        // Interpolate words with missing timing
         var prev = start;
         words.forEach(function (w, i) {
           if (!isFinite(w.start)) w.start = prev;
@@ -739,7 +744,7 @@
     return { title: String(title), artist: String(artist), lines: lines };
   }
 
-  /* ---------------- 纯文本 ---------------- */
+  /* ---------------- Plain text ---------------- */
 
   var PART_KEYWORDS = /^(verse|chorus|bridge|intro|outro|pre[-\s]?chorus|hook|refrain|interlude|instrumental|solo|主歌|副歌|导歌|预副歌|桥段|前奏|间奏|尾奏|尾声|高潮|说唱|rap)\s*\d*\s*[:：]?$/i;
 
@@ -763,7 +768,7 @@
       if (!trimmed) continue;
       var header = isPartHeader(trimmed);
       if (header) { part = header; continue; }
-      // 去掉行首段落标记 [Verse] 后跟歌词
+      // Strip a leading section tag [Verse] followed by lyrics
       var inline = trimmed.match(/^[\[【]([^\]】]{1,40})[\]】]\s*(.+)$/);
       var linePart = part;
       if (inline && !isTimeTag(inline[1])) {
@@ -809,7 +814,7 @@
     return { title: "", artist: "", lines: lines };
   }
 
-  /* ---------------- 格式探测与入口 ---------------- */
+  /* ---------------- Format detection and entry points ---------------- */
 
   function extOf(name) {
     var m = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/);
@@ -876,7 +881,7 @@
     return result;
   }
 
-  /* ---------------- 导出 ---------------- */
+  /* ---------------- Export ---------------- */
 
   function cleanLines(project) {
     var out = [];
@@ -899,7 +904,7 @@
     var rows = [];
     if (project && project.title) rows.push("[ti:" + project.title + "]");
     if (project && project.artist) rows.push("[ar:" + project.artist + "]");
-    rows.push("[by:LyricFlow]");
+    rows.push("[by:LyricMora]");
     return rows;
   }
 
@@ -1028,13 +1033,13 @@
     vtt: { fn: exportVTT, ext: "vtt", mime: "text/vtt;charset=utf-8", label: "WebVTT" },
     ttml: { fn: exportTTML, ext: "ttml", mime: "application/ttml+xml;charset=utf-8", label: "TTML" },
     json: { fn: exportJSON, ext: "json", mime: "application/json;charset=utf-8", label: "JSON" },
-    txt: { fn: exportTXT, ext: "txt", mime: "text/plain;charset=utf-8", label: "纯文本" }
+    txt: { fn: exportTXT, ext: "txt", mime: "text/plain;charset=utf-8", label: "Plain text" }
   };
 
   function exportProject(project, format) {
     var spec = EXPORTS[format];
-    if (!spec) throw new Error("不支持的导出格式：" + format);
-    return { text: spec.fn(project), extension: spec.ext, mime: spec.mime, label: spec.label };
+    if (!spec) throw new Error(tr("Unsupported export format: {format}", { format: format }));
+    return { text: spec.fn(project), extension: spec.ext, mime: spec.mime, label: tr(spec.label) };
   }
 
   window.LyricFormats = {

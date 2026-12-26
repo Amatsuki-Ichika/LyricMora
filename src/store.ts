@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from "react";
 import type { AppState } from "./lib/types";
+import { detectLocale, setActiveLocale } from "./lib/i18n";
+
+const initialLocale = detectLocale();
+setActiveLocale(initialLocale);
 
 export const initialState: AppState = {
+  locale: initialLocale,
   project: { title: "", artist: "", lines: [] },
   zoom: 90,
   playhead: 0,
   selection: { lineId: null, wordId: null },
   playing: false,
-  spectrum: true,
-  showPlayhead: true,
   showLyrics: true,
   romaji: false,
   bpm: 0,

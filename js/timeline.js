@@ -1,10 +1,15 @@
 /* =========================================================
-   LyricFlow · 连续时间轴
-   所有行共享同一条时间轴；行与行之间用分割线衔接；
-   字块可拖动位置、拖拽两端改变时长；字间允许留白。
+   LyricMora · Continuous Timeline
+   All lines share one continuous timeline joined by dividers;
+   Word blocks can be moved and resized from either edge; gaps are allowed.
    ========================================================= */
 (function () {
   "use strict";
+
+  function tr(key, vars) {
+    var i18n = window.LyricMoraI18n;
+    return i18n && typeof i18n.t === "function" ? i18n.t(key, vars) : key;
+  }
 
   var RULER_H = 30;
   var MARKER_H = 24;
@@ -39,7 +44,6 @@
       this.guides = document.getElementById("guides");
       this.lane = document.getElementById("lane");
       this.bgCanvas = document.getElementById("bg-canvas");
-      this.fxCanvas = document.getElementById("fx-canvas");
       this.playhead = document.getElementById("playhead");
       this.scanline = document.getElementById("scanline");
       this.lineProgress = document.getElementById("line-progress");
@@ -61,7 +65,6 @@
       this.dividerEls = new Map();
       this.flatItems = [];
       this.sortedLines = [];
-      this.levels = [];
       this.laneTop = 58;
       this.markerTop = 26;
       this.laneH = 60;
@@ -98,10 +101,19 @@
         this._ro = new ResizeObserver(() => this.onResize());
         this._ro.observe(this.root);
       }
+      if (window.MutationObserver) {
+        this._themeObserver = new MutationObserver(() => {
+          this.requestBg();
+        });
+        this._themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme"]
+        });
+      }
       window.addEventListener("resize", () => this.onResize());
     }
 
-    /* ---------------- 事件绑定 ---------------- */
+    /* ---------------- Event binding ---------------- */
 
     bindEvents() {
       this.scroller.addEventListener("scroll", () => {
@@ -179,7 +191,7 @@
       }, 160);
     }
 
-    /* ---------------- 渲染 ---------------- */
+    /* ---------------- Rendering ---------------- */
 
     render() {
       this.closeEditor(false);
@@ -200,7 +212,7 @@
       if (this._scrollLeft > this._maxScroll) this._scrollLeft = this._maxScroll;
       this.content.style.width = this.totalWidth + "px";
 
-      // 收集字块并按重叠情况分配子行
+      // Collect word blocks and assign sub-rows by overlap
       var items = [];
       (project.lines || []).forEach((line, lineIdx) => {
         (line.words || []).forEach((word, wordIdx) => {
@@ -235,7 +247,7 @@
       var zoomNow = zoom;
       var laneFrag = document.createDocumentFragment();
 
-      // 字块
+      // Word blocks
       items.forEach((it) => {
         var word = it.word;
         var el = document.createElement("div");
@@ -245,7 +257,7 @@
 
         var label = document.createElement("div");
         label.className = "wtext";
-        label.textContent = word.text || "空";
+        label.textContent = word.text || tr("Empty");
         el.appendChild(label);
 
         var romaji = "";
@@ -298,7 +310,7 @@
       });
       this.lane.appendChild(laneFrag);
 
-      // 行标记 / 分割线
+      // Line chips / dividers
       var orderedLines = (project.lines || []).slice().sort(function (a, b) {
         return this.lineStart(a) - this.lineStart(b);
       }.bind(this));
@@ -334,7 +346,11 @@
           lp.textContent = line.part;
           chip.appendChild(lp);
         }
-        chip.title = "第 " + number + " 行 · " + this.timeLabel(start) + " · " + this.lineText(line) + "（点击从本行播放，双击编辑文本）";
+        chip.title = tr("Line {n} · {start} · {text} (click to play from this line, double-click to edit text)", {
+        n: number,
+        start: this.timeLabel(start),
+        text: this.lineText(line)
+      });
         chip.addEventListener("click", (e) => {
           if (e.detail > 1) return;
           this.onSelectLine(line.id);
@@ -351,7 +367,7 @@
         var divider = document.createElement("div");
         divider.className = "line-divider";
         divider.style.left = (start * zoom - 0.5) + "px";
-        divider.title = "第 " + number + " 行分割线（点击选中整行）";
+        divider.title = tr("Line {n} divider (click to select the whole line)", { n: number });
         divider.addEventListener("click", () => this.onSelectLine(line.id));
         divider.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
         guidesFrag.appendChild(divider);
@@ -360,7 +376,7 @@
       this.markers.appendChild(markersFrag);
       this.guides.appendChild(guidesFrag);
 
-      // 起始时间相近的行标记自动分层，避免互相遮挡
+      // Stack chips with similar start times to avoid overlap
       var chipRowEnds = [];
       var chipMaxRow = 0;
       var chipList = [];
@@ -368,7 +384,7 @@
       chipList.sort(function (a, b) {
         return (parseFloat(a.style.left) || 0) - (parseFloat(b.style.left) || 0);
       });
-      // 先量完宽度再写 top，避免每层都触发一次强制布局
+      // Measure widths before writing top to avoid forced layout per row
       var chipWidths = chipList.map(function (chip) { return chip.offsetWidth || 84; });
       var chipRows = [];
       chipList.forEach(function (chip, i) {
@@ -387,7 +403,7 @@
         chip.style.top = (chipRows[i] * 26) + "px";
       });
       if (chipMaxRow > 0) {
-        // 行标记向上叠排，轨道整体下移，为多排行标记腾出空间
+        // Stack chips upward and shift the lane down to make room
         var extra = chipMaxRow * 26;
         this.laneTop += extra;
         this.lane.style.top = this.laneTop + "px";
@@ -436,14 +452,14 @@
 
     updateWordTitle(rec) {
       var word = rec.item.word;
-      var stateLabel = word.locked ? " · 已锁定" : (word.manual ? " · 手动校准" : "");
+      var stateLabel = word.locked ? tr(" · Locked") : (word.manual ? tr(" · Manual timing") : "");
       var confLabel = "";
       if (!word.locked && !word.manual && word.conf != null) {
-        confLabel = " · 置信度 " + Math.round(word.conf * 100) + "%" + (word.conf < 0.5 ? "（待确认）" : "");
+        confLabel = tr(" · Confidence {pct}%", { pct: Math.round(word.conf * 100) }) + (word.conf < 0.5 ? tr(" (flagged)") : "");
       }
-      rec.el.title = (word.text || "空") + (rec.romaji ? " · " + rec.romaji : "") + "\n" + this.timeLabel(word.start) + " → " + this.timeLabel(word.end) +
+      rec.el.title = (word.text || tr("Empty")) + (rec.romaji ? " · " + rec.romaji : "") + "\n" + this.timeLabel(word.start) + " → " + this.timeLabel(word.end) +
         " · " + (word.end - word.start).toFixed(2) + "s" + stateLabel + confLabel +
-        "\n拖动边界改时长（相邻字默认联动），拖动中间移动，双击改文字\nAlt 拖动边界断开磁吸 · Shift 关闭吸附";
+        tr("\nDrag edges to resize (neighbors follow by default), drag middle to move, double-click to edit\nAlt+drag edges breaks snapping · Shift disables snapping");
     }
 
     updateSelection() {
@@ -476,7 +492,7 @@
       this.requestBg();
     }
 
-    // 只重排已有 DOM，不重建字块，供拖拽结束后使用
+    // Re-layout existing DOM without rebuilding blocks after drag ends
     refreshAfterTimingChange() {
       var st = this.getState();
       var zoom = st.zoom;
@@ -510,7 +526,7 @@
       this.syncIndicators(st.playhead);
     }
 
-    /* ---------------- 选择与滚动 ---------------- */
+    /* ---------------- Selection and scrolling ---------------- */
 
     scrollToTime(time, ratio) {
       ratio = ratio == null ? 0.34 : ratio;
@@ -541,7 +557,7 @@
       this.scroller.scrollLeft = target;
     }
 
-    /* ---------------- 播放头 ---------------- */
+    /* ---------------- Playhead ---------------- */
 
     updatePlayhead(time) {
       var st = this.getState();
@@ -549,7 +565,7 @@
         var px = time * st.zoom;
         var left = this._scrollLeft;
         var w = this.paneWidth();
-        // 页式切换：播放头走到右侧后，整页跳到左侧，而不是持续滚动
+        // Page-style follow: when the playhead reaches the right side, jump a page left instead of continuous scroll
         if (px < left + w * 0.03 || px > left + w * 0.88) {
           this.setScroll(px - w * 0.12);
         }
@@ -560,10 +576,6 @@
 
     updatePlayheadPosition(time) {
       var st = this.getState();
-      if (!st.showPlayhead) {
-        this.playhead.style.opacity = "0";
-        return;
-      }
       var x = time * st.zoom - this._scrollLeft;
       var w = this.paneWidth();
       if (x < -8 || x > w + 8) {
@@ -675,7 +687,7 @@
       this.lineProgress.style.opacity = "1";
     }
 
-    /* ---------------- 拖拽 ---------------- */
+    /* ---------------- Dragging ---------------- */
 
     onWordPointerDown(e, rec) {
       if (e.button !== 0) return;
@@ -687,7 +699,7 @@
       if (target && target.dataset && target.dataset.handle === "l") mode = "resize-l";
       else if (target && target.dataset && target.dataset.handle === "r") mode = "resize-r";
 
-      // 双击（两次轻点）进入文字编辑；拖边界不算双击
+      // Double-tap enters text editing; dragging an edge does not count as a double tap
       var now = Date.now();
       if (mode === "move" && rec.lastTap && now - rec.lastTap < 360) {
         rec.lastTap = 0;
@@ -790,7 +802,7 @@
         ne = ns + origDur;
       } else if (d.mode === "resize-l") {
         if (!detach && linkedPrev) {
-          // 磁吸：只移动两个字共享的分割点
+          // Snap: move only the shared boundary of two words
           var tLeft = d.origStart + dx / zoom;
           if (!noSnap) tLeft = this.snapTime(tLeft, word.id, prev.id, line.id);
           tLeft = clamp(tLeft, prev.start + MIN_DUR, d.origEnd - MIN_DUR);
@@ -806,7 +818,7 @@
         }
       } else {
         if (!detach && linkedNext) {
-          // 磁吸：只移动两个字共享的分割点
+          // Snap: move only the shared boundary of two words
           var tRight = d.origEnd + dx / zoom;
           if (!noSnap) tRight = this.snapTime(tRight, word.id, next.id, line.id);
           tRight = clamp(tRight, d.origStart + MIN_DUR, next.end - MIN_DUR);
@@ -831,7 +843,7 @@
       this.layoutLineMarkers(line);
       this.onWordTimeChange(word, line);
 
-      // 到达视口边缘时按帧自动滚动（视口矩形在拖拽开始时缓存，避免每帧强制布局）
+      // Auto-scroll per frame near viewport edges (viewport rect cached at drag start to avoid forced layout per frame)
       if (e.clientX > d.viewRight - 26) this._autoScrollDir = 1;
       else if (e.clientX < d.viewLeft + 26) this._autoScrollDir = -1;
       else this._autoScrollDir = 0;
@@ -899,7 +911,7 @@
       return Math.round(t * 100) / 100;
     }
 
-    /* ---------------- 空白区点击 / 拖拽定位 ---------------- */
+    /* ---------------- Empty-area click / scrub seeking ---------------- */
 
     timeAtClientX(clientX) {
       var st = this.getState();
@@ -929,7 +941,7 @@
       window.removeEventListener("pointerup", this.boundScrubUp);
     }
 
-    /* ---------------- 行内文字编辑 ---------------- */
+    /* ---------------- Inline text editing ---------------- */
 
     editWordInline(wordId) {
       this.closeEditor(false);
@@ -976,7 +988,7 @@
       input.remove();
     }
 
-    /* ---------------- 背景绘制 ---------------- */
+    /* ---------------- Background drawing ---------------- */
 
     requestBg() {
       if (this._bgRaf) return;
@@ -1007,7 +1019,7 @@
       var project = st.project;
       var duration = Math.max(st.duration || 0, this.extent(project) + 2, 12);
 
-      // ----- 标尺背景 -----
+      // ----- Ruler background -----
       var rulerGrad = ctx.createLinearGradient(0, 0, 0, RULER_H);
       rulerGrad.addColorStop(0, pal.bgElev(0.98));
       rulerGrad.addColorStop(1, pal.bg(0.82));
@@ -1019,7 +1031,7 @@
       ctx.lineTo(w, RULER_H - 0.5);
       ctx.stroke();
 
-      // ----- 时间刻度 -----
+      // ----- Time ticks -----
       var steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120];
       var step = steps[steps.length - 1];
       for (var si = 0; si < steps.length; si++) {
@@ -1065,7 +1077,7 @@
         ctx.fillText(rulerLabel(tt, step), x + 6, 18);
       }
 
-      // 节拍网格
+      // Beat grid
       var bpm = Number(st.bpm) || 0;
       if (st.showGrid && bpm > 0) {
         var beatPeriod = 60 / bpm;
@@ -1080,7 +1092,7 @@
           var bx = Math.round(bt * zoom - scroll) + 0.5;
           if (bx < -2 || bx > w + 2) continue;
           var isBar = ((bi % 4) + 4) % 4 === 0;
-          ctx.strokeStyle = isBar ? pal.accent(0.22) : pal.accent(0.085);
+          ctx.strokeStyle = isBar ? pal.accent(0.2) : pal.text(0.055);
           ctx.lineWidth = isBar ? 1.5 : 1;
           ctx.beginPath();
           ctx.moveTo(bx, RULER_H);
@@ -1090,7 +1102,7 @@
         ctx.restore();
       }
 
-      // 轨道区域
+      // Lane area
       var laneY = this.laneTop;
       var laneH = this.laneH;
       ctx.fillStyle = pal.text(0.022);
@@ -1099,7 +1111,7 @@
       ctx.fill();
       ctx.stroke();
 
-      // ----- 幽灵空白 -----
+      // ----- Ghost gaps -----
       var gaps = this.computeGaps(project, duration);
       if (gaps.length) {
         this.ensureHatch(ctx);
@@ -1127,7 +1139,7 @@
 
           if (x1 - x0 > 72) {
             var gd = gap[1] - gap[0];
-            var label = (gap[0] <= 0.01 ? "前奏留白 " : "留白 ") + gd.toFixed(2) + "s";
+            var label = (gap[0] <= 0.01 ? tr("Intro gap ") : tr("Gap ")) + gd.toFixed(2) + "s";
             ctx.font = "10.5px ui-monospace, SFMono-Regular, Consolas, monospace";
             ctx.fillStyle = pal.text(0.55);
             ctx.textAlign = "center";
@@ -1137,10 +1149,10 @@
         }
       }
 
-      // ----- 波形 -----
+      // ----- Waveform -----
       var peaks = this.getPeaks ? this.getPeaks() : null;
       if (peaks && peaks.data && peaks.data.length) {
-        // 静态波形作为更大的背景层，不再被单行字块高度压扁
+        // Static waveform as a larger background layer, no longer squashed by a single word row
         var waveCenter = laneY + laneH / 2;
         var maxUp = Math.max(20, waveCenter - RULER_H - 10);
         var maxDown = Math.max(20, h - waveCenter - 10);
@@ -1163,9 +1175,9 @@
       var amp = Math.min(h / 2 - 8, 220);
       if (amp < 4) amp = 4;
       var grad = ctx.createLinearGradient(0, center - amp, 0, center + amp);
-      grad.addColorStop(0, pal.accent(0.085));
-      grad.addColorStop(0.5, pal.accent(0.17));
-      grad.addColorStop(1, pal.accent(0.085));
+      grad.addColorStop(0, pal.text(0.07));
+      grad.addColorStop(0.5, pal.text(0.14));
+      grad.addColorStop(1, pal.text(0.07));
       ctx.fillStyle = grad;
       if (!this._waveHeights || this._waveHeights.length < w) {
         this._waveHeights = new Float32Array(Math.max(w, 256));
@@ -1193,7 +1205,7 @@
       for (var xb = w - 2; xb >= 0; xb--) ctx.lineTo(xb + 0.5, center + heights[xb]);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = pal.accent(0.17);
+      ctx.strokeStyle = pal.text(0.14);
       ctx.beginPath();
       ctx.moveTo(0, center + 0.5);
       ctx.lineTo(w, center + 0.5);
@@ -1235,65 +1247,7 @@
       return gaps;
     }
 
-    /* ---------------- 频谱背景 ---------------- */
-
-    drawSpectrum(data) {
-      var pal = getPalette();
-      var w = this.root.clientWidth;
-      var h = this.root.clientHeight;
-      if (!w || !h) return;
-      var dpr = window.devicePixelRatio || 1;
-      var canvas = this.fxCanvas;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      var ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      if (!data || !data.length) {
-        this.levels = [];
-        return;
-      }
-
-      var laneTop = this.laneTop;
-      var laneH = this.laneH;
-      var center = laneTop + laneH / 2;
-      var maxH = Math.min(132, Math.max(76, laneH * 0.5 + 48));
-      var bars = Math.max(26, Math.floor(w / 22));
-      if (this.levels.length !== bars) {
-        this.levels = new Array(bars).fill(0);
-      }
-
-      var n = data.length;
-      var grad = ctx.createLinearGradient(0, center - maxH, 0, center + maxH);
-      grad.addColorStop(0, pal.accent(0.2));
-      grad.addColorStop(0.5, pal.accent(0.28));
-      grad.addColorStop(1, pal.accent(0.2));
-      ctx.fillStyle = grad;
-
-      for (var i = 0; i < bars; i++) {
-        var idx = Math.floor(Math.pow(i / bars, 1.7) * (n * 0.72));
-        var v = (data[idx] || 0) / 255;
-        this.levels[i] += (v - this.levels[i]) * 0.32;
-        var bh = Math.max(1, this.levels[i] * maxH);
-        var bw = Math.max(2, w / bars - 5);
-        var bx = i * (w / bars) + 2;
-        roundRect(ctx, bx, center - bh, bw, bh * 2, 2);
-        ctx.fill();
-      }
-    }
-
-    clearSpectrum() {
-      if (!this.fxCanvas) return;
-      var ctx = this.fxCanvas.getContext("2d");
-      var dpr = window.devicePixelRatio || 1;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, this.root.clientWidth, this.root.clientHeight);
-      this.levels = [];
-    }
-
-    /* ---------------- 工具 ---------------- */
+    /* ---------------- Utilities ---------------- */
 
     lineStart(line) {
       var min = Infinity;

@@ -12,6 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronDown, Download } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/useT";
 
 interface ExportMenuProps {
   onExport: (format: string) => void;
@@ -24,20 +25,20 @@ const GROUPS: Array<{
   items: Array<{ format: string; label: string; ext?: string }>;
 }> = [
   {
-    label: "逐字格式",
+    label: "Per-word formats",
     items: [
       { format: "elrc", label: "Enhanced LRC", ext: ".lrc" },
-      { format: "ttml", label: "TTML 逐字", ext: ".ttml" },
-      { format: "json", label: "工程 JSON", ext: ".json" }
+      { format: "ttml", label: "TTML (per-word)", ext: ".ttml" },
+      { format: "json", label: "Project JSON", ext: ".json" }
     ]
   },
   {
-    label: "行级格式",
+    label: "Line-level formats",
     items: [
       { format: "lrc", label: "LRC", ext: ".lrc" },
-      { format: "srt", label: "SRT 字幕", ext: ".srt" },
+      { format: "srt", label: "SRT subtitles", ext: ".srt" },
       { format: "vtt", label: "WebVTT", ext: ".vtt" },
-      { format: "txt", label: "纯文本", ext: ".txt" }
+      { format: "txt", label: "Plain text", ext: ".txt" }
     ]
   }
 ];
@@ -53,6 +54,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const t = useT();
 
   const { refs, floatingStyles, placement } = useFloating({
     open,
@@ -198,7 +200,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
         }}
         id="btn-export"
         variant="primary"
-        aria-label="导出"
+        aria-label={t("Export")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="export-menu"
@@ -219,7 +221,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
         }}
       >
         <Download aria-hidden="true" />
-        <span className="hidden sm:inline">导出</span>
+        <span className="hidden sm:inline">{t("Export")}</span>
         <ChevronDown
           aria-hidden="true"
           className={cn("size-3 transition-transform duration-150 ease-out", open && "rotate-180")}
@@ -238,7 +240,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
                 ref={menuRef}
                 id="export-menu"
                 role="menu"
-                aria-label="导出格式"
+                aria-label={t("Export format")}
                 data-instant={instant ? "true" : "false"}
                 data-state="open"
                 onKeyDown={handleMenuKeyDown}
@@ -259,7 +261,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
                       role="presentation"
                       className="px-2.5 pb-1 pt-2 text-[11.5px] font-medium tracking-[0.02em] text-faint first:pt-1"
                     >
-                      {group.label}
+                      {t(group.label)}
                     </div>
                     {group.items.map((item) => (
                       <button
@@ -270,7 +272,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
                         className="flex h-8 w-full items-center justify-between gap-4 rounded-sm px-2.5 text-left text-[13px] text-text-soft outline-none hover:bg-white/5 hover:text-text-strong focus-visible:bg-white/10 focus-visible:text-text-strong focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/55"
                         onClick={() => run(() => onExport(item.format))}
                       >
-                        <span>{item.label}</span>
+                        <span>{t(item.label)}</span>
                         {item.ext ? <span className="font-mono text-[11.5px] text-faint">{item.ext}</span> : null}
                       </button>
                     ))}
@@ -284,7 +286,7 @@ export function ExportMenu({ onExport, onClear, disabled }: ExportMenuProps) {
                   className="flex h-8 w-full items-center rounded-sm px-2.5 text-left text-[13px] text-danger outline-none hover:bg-danger-soft focus-visible:bg-danger-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-danger/45"
                   onClick={() => run(onClear)}
                 >
-                  清空工程
+                  {t("Clear project")}
                 </button>
               </motion.div>
             </div>

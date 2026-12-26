@@ -2,10 +2,11 @@
 
 @AGENTS.md
 
-## Claude Code 补充说明
+## Claude Code notes
 
-- 本仓库的通用代理规则、约束、命令、前端规范与完成定义都在 `AGENTS.md`，请以其为准。
-- 改动界面前先读 `DESIGN.md`（设计契约）与 `docs/UI_SKILLS.md`（设计 skill 与四步工具栈的落地与取舍）；前端采用 React + Vite + Tailwind CSS v4 + shadcn/ui 风格组件（Radix）+ Lucide，构建为单文件离线 `dist/index.html`，旧引擎模块保留在 `js/`。
-- 涉及浏览器验证时，可用 Playwright（`tests/`）或内置浏览器工具实际打开 `npm run dev` 或 `dist/index.html` 检查，不要仅凭静态代码判断界面完成。
-- 设计系统以黑白为主色、其他颜色只作强调：`src/styles/tokens.css` 同时维护 `[data-theme="mono"]` 纯灰度令牌与 `:root` 黑白主色 + 琥珀/珊瑚红/钢蓝强调色（不使用绿色）；三行歌词预览必须保持在工具栏与时间轴之间，不遮挡其他元素。
-- 用户偏好中文交流；文档与界面文案以中文为主。
+- The repository-wide agent rules, constraints, commands, frontend conventions and definition of done live in `AGENTS.md`; follow it as the source of truth.
+- Read `DESIGN.md` (design contract) and `docs/UI_SKILLS.md` (design skills and four-step tooling decisions) before changing the UI. The frontend uses React + Vite + Tailwind CSS v4 + shadcn/ui-style components (Radix) + Lucide and builds to the single offline file `dist/index.html`; the legacy engine modules stay in `js/`.
+- For browser verification, use Playwright (`tests/`), the built-in browser tools, or open `npm run dev` / `dist/index.html` in a real browser; do not judge UI completion from static code alone.
+- The design system follows chris-skills `de-ai-ui`: neutral charcoal grayscale + a single cobalt accent (≤5% area) + low-saturation amber/dusty-rose/sage states; `src/styles/tokens.css` maintains both `[data-theme="mono"]` grayscale validation tokens and the final `:root` values. The three-line lyric preview must stay between the toolbar and timeline and never cover other elements. See `DESIGN.md` and `docs/UI_SKILLS.md` for details.
+- Documentation is English-first; the interface is bilingual English / Simplified Chinese; the Chinese README (`README.zh-CN.md`) is an additional translation of the English primary README. Keep `src/lib/i18n.ts` complete for both languages.
+- Prefer concise, factual English for docs and code identifiers; the user may communicate in Chinese and may ask for Chinese explanations.

@@ -1,6 +1,6 @@
 /* =========================================================
-   LyricFlow · 节拍检测
-   纯本地：短时能量包络 + 自相关 + 相位对齐
+   LyricMora · Beat Detection
+   Local only: short-time energy envelope + autocorrelation + phase alignment
    ========================================================= */
 (function () {
   "use strict";
@@ -10,14 +10,14 @@
 
     var sr = buffer.sampleRate;
     var channel = buffer.getChannelData(0);
-    // 最多分析前 120 秒，足够估计稳定速度
+    // Analyze at most the first 120 seconds, enough for a stable tempo estimate
     var limit = Math.min(buffer.length, Math.floor(sr * 120));
     var frame = 1024;
     var hop = 512;
     var count = Math.floor((limit - frame) / hop);
     if (count < 80) return null;
 
-    // 1. 短时能量
+    // 1. Short-time energy
     var energy = new Float32Array(count);
     for (var i = 0; i < count; i++) {
       var off = i * hop;
@@ -30,7 +30,7 @@
       energy[i] = sum;
     }
 
-    // 2. 对数能量差分作为起音包络
+    // 2. Log-energy difference as onset envelope
     var onset = new Float32Array(count);
     var prevLog = Math.log(1 + energy[0] * 1000);
     for (i = 1; i < count; i++) {
@@ -39,13 +39,13 @@
       prevLog = logE;
     }
 
-    // 3. 轻微平滑
+    // 3. Light smoothing
     var smooth = new Float32Array(count);
     for (i = 0; i < count; i++) {
       smooth[i] = (onset[i - 1] || 0) * 0.25 + onset[i] * 0.5 + (onset[i + 1] || 0) * 0.25;
     }
 
-    // 4. 去均值后做自相关，寻找主周期
+    // 4. Mean-center then autocorrelate to find the main period
     var mean = 0;
     for (i = 0; i < count; i++) mean += smooth[i];
     mean /= count;
@@ -71,7 +71,7 @@
       if (pairs < 20) continue;
       var score = acc / pairs;
       var bpm = (60 * fps) / lag;
-      // 速度先验：偏向 90–150 BPM，抑制半速/倍速误判
+      // Tempo prior: favor 90–150 BPM, suppress half/double-time mistakes
       var octave = Math.log2(bpm / 120);
       score *= Math.exp(-0.5 * Math.pow(octave / 0.8, 2));
       lagScores[lag] = score;
@@ -82,7 +82,7 @@
     }
     if (!bestLag) return null;
 
-    // 抛物线插值，得到更精确的亚帧周期，避免网格长距离漂移
+    // Parabolic interpolation for a more precise sub-frame period, avoiding long-range grid drift
     var refinedLag = bestLag;
     if (bestLag > minLag && bestLag < maxLag) {
       var y0 = lagScores[bestLag - 1];
@@ -95,7 +95,7 @@
       }
     }
 
-    // 5. 相位对齐：找到让节拍点落在起音上的偏移
+    // 5. Phase alignment: find the offset that lands beats on onsets
     var periodFrames = refinedLag;
     var bestOffset = 0;
     var bestPhase = -Infinity;

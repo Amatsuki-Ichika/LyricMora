@@ -1,9 +1,14 @@
 /* =========================================================
-   LyricFlow · 音频引擎
-   Web Audio 播放 / 波形峰值 / 实时频谱 / 示例音轨合成
+   LyricMora · Audio Engine
+   Web Audio playback / waveform peaks / demo track synthesis
    ========================================================= */
 (function () {
   "use strict";
+
+  function tr(key, vars) {
+    var i18n = window.LyricMoraI18n;
+    return i18n && typeof i18n.t === "function" ? i18n.t(key, vars) : key;
+  }
 
   function clamp(v, lo, hi) {
     return Math.min(hi, Math.max(lo, v));
@@ -13,7 +18,6 @@
     constructor() {
       this.ctx = null;
       this.gain = null;
-      this.analyser = null;
       this.buffer = null;
       this.name = "";
       this.playing = false;
@@ -25,25 +29,19 @@
       this.clickGain = null;
       this.peaks = null;
       this.peakRate = 240;
-      this.freqData = null;
     }
 
     ensure() {
       if (this.ctx) return this.ctx;
       var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) throw new Error("当前浏览器不支持 Web Audio");
+      if (!Ctx) throw new Error(tr("This browser does not support Web Audio"));
       this.ctx = new Ctx();
       this.gain = this.ctx.createGain();
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 2048;
-      this.analyser.smoothingTimeConstant = 0.82;
       this.gain.gain.value = this.volume;
-      this.gain.connect(this.analyser);
-      this.analyser.connect(this.ctx.destination);
+      this.gain.connect(this.ctx.destination);
       this.clickGain = this.ctx.createGain();
       this.clickGain.gain.value = this.clickVolume;
       this.clickGain.connect(this.ctx.destination);
-      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
       return this.ctx;
     }
 
@@ -56,13 +54,13 @@
       try {
         arrayBuffer = await file.arrayBuffer();
       } catch (e) {
-        throw new Error("无法读取音频文件");
+        throw new Error(tr("Could not read the audio file"));
       }
       var decoded;
       try {
         decoded = await this.ctx.decodeAudioData(arrayBuffer.slice(0));
       } catch (e) {
-        throw new Error("浏览器无法解码这个音频（建议使用 MP3 / WAV / OGG / FLAC / M4A）");
+        throw new Error(tr("The browser cannot decode this audio (try MP3 / WAV / OGG / FLAC / M4A)"));
       }
       this.setBuffer(decoded, file.name);
       return decoded;
@@ -72,7 +70,7 @@
       this.ensure();
       var arrayBuffer = await blob.arrayBuffer();
       var decoded = await this.ctx.decodeAudioData(arrayBuffer.slice(0));
-      this.setBuffer(decoded, name || "已恢复的音频");
+      this.setBuffer(decoded, name || tr("Restored audio"));
       return decoded;
     }
 
@@ -102,7 +100,7 @@
           if (v > peaks[bucket]) peaks[bucket] = v;
         }
       }
-      // 归一化，避免很轻的音频看不见
+      // Normalize so quiet audio stays visible
       var max = 0;
       for (var k = 0; k < peaks.length; k++) if (peaks[k] > max) max = peaks[k];
       if (max > 0.0001) {
@@ -212,21 +210,15 @@
       return { osc: osc, gain: env };
     }
 
-    getSpectrum() {
-      if (!this.analyser) return null;
-      this.analyser.getByteFrequencyData(this.freqData);
-      return this.freqData;
-    }
-
-    /* ---------------- 示例音轨 ---------------- */
+    /* ---------------- Demo track ---------------- */
 
     async loadDemo() {
       this.ensure();
       if (this.ctx.state === "suspended") {
-        try { await this.ctx.resume(); } catch (e) { /* 允许在没有用户手势时静默 */ }
+        try { await this.ctx.resume(); } catch (e) { /* allow staying silent without a user gesture */ }
       }
       var buffer = this.createDemoBuffer();
-      this.setBuffer(buffer, "示例音轨 · 合成");
+      this.setBuffer(buffer, tr("demo.audioName"));
       return buffer;
     }
 
@@ -255,25 +247,25 @@
         for (var i = 0; i < sampleCount; i++) {
           var t = i / sr;
           var v = 0;
-          // 柔和铺底
+          // soft pad
           for (var ci = 0; ci < chord.length; ci++) {
             v += Math.sin(2 * Math.PI * chord[ci] * t * 0.5 + bar * 0.7) * 0.045;
             v += Math.sin(2 * Math.PI * chord[ci] * t * 2 + bar) * 0.012;
           }
-          // 琶音
+          // arpeggio
           var step = Math.floor(t / 0.25);
           var nt = t - step * 0.25;
           var freq = chord[step % chord.length] * (step % 2 === 0 ? 1 : 2);
           v += Math.sin(2 * Math.PI * freq * nt) * 0.11 * Math.exp(-nt * 6.5);
           v += Math.sin(2 * Math.PI * freq * 2 * nt) * 0.035 * Math.exp(-nt * 9);
-          // 底鼓
+          // kick drum
           var beat = t % 0.5;
           v += Math.sin(2 * Math.PI * (58 - beat * 12) * beat) * 0.2 * Math.exp(-beat * 22);
-          // 轻拍
+          // light percussion
           var tick = t % 1;
           if (tick < 0.06) v += (Math.random() * 2 - 1) * 0.03 * Math.exp(-tick * 60);
 
-          // 整曲淡入淡出
+          // whole-track fade in/out
           var globalT = bar * barLen + t;
           var fade = 1;
           if (globalT < 0.6) fade = globalT / 0.6;
@@ -325,7 +317,7 @@
           off += 2;
         }
       }
-      return new File([ab], name || "lyricflow-demo.wav", { type: "audio/wav" });
+      return new File([ab], name || "lyricmora-demo.wav", { type: "audio/wav" });
     }
   }
 

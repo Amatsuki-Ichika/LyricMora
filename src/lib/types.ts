@@ -26,14 +26,12 @@ export interface Selection {
   wordId: string | null;
 }
 
+export type Locale = "en" | "zh";
+
 export type CorrectionScope = "all" | "line";
-export type CorrectionEngine = "hq" | "browser";
-export type CorrectionStrength = "soft" | "normal" | "strong";
 
 export interface CorrectionOpts {
   scope: CorrectionScope;
-  engine: CorrectionEngine;
-  strength: CorrectionStrength;
   anchorManual: boolean;
   lineId: string | null;
 }
@@ -102,13 +100,12 @@ export type DialogState =
   | null;
 
 export interface AppState {
+  locale: Locale;
   project: Project;
   zoom: number;
   playhead: number;
   selection: Selection;
   playing: boolean;
-  spectrum: boolean;
-  showPlayhead: boolean;
   showLyrics: boolean;
   romaji: boolean;
   bpm: number;

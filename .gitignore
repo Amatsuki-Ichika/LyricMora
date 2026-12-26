@@ -3,35 +3,84 @@ tools/hq-align/models/
 tools/hq-align/.cache/
 tools/hq-align/__pycache__/
 *.vocals16.npy
+*.npy
+
+# Copyrighted user/test media — never commit audio or alignment previews
+*.ctc-preview.lrc
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.aif
+*.aiff
+*.webm
+*.mp4
 
 # Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Node / frontend tooling
 node_modules/
 dist/
+dist-ssr/
+coverage/
+.playwright/
 playwright-report/
 test-results/
 blob-report/
 .storybook-out/
 storybook-static/
+*.tsbuildinfo
+.vite/
+.eslintcache
 
 # Local scratch and evaluation output
 .align-eval/
+.cache/
+tmp/
 *.log
 *.tmp
-.cache/
 
-# Environment and editor files
+# Generated GitHub preview (rebuild with `npm run mock:github`)
+design/github-preview/index.html
+
+# Environment, secrets and OS/editor files
 .env
 .env.*
+!.env.example
 .DS_Store
 Thumbs.db
+desktop.ini
 .idea/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json.example
+*.swp
+*~
+
+# Local Claude Code state (shared CLAUDE.md and .claude/launch.json stay tracked)
+.claude/settings.local.json
+.claude/worktrees/
+.claude/todos/
+
+# Desktop shell (Electron) dependencies and packaged output
+desktop/node_modules/
+desktop/release/
+desktop/.stage/
+desktop/out/
+
+# Machine-specific local Python path for the optional HQ aligner (never commit)
+tools/hq-align/python-path.txt

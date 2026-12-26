@@ -4,77 +4,77 @@
       "bg": {
         "$type": "color",
         "$value": "#0b0b0c",
-        "$description": "画布"
+        "$description": "Canvas"
       },
       "bg-elev": {
         "$type": "color",
         "$value": "#111112",
-        "$description": "顶栏 / 播放器"
+        "$description": "Top bar / player"
       },
       "toolbar": {
         "$type": "color",
         "$value": "#0e0e0f",
-        "$description": "工具栏"
+        "$description": "Toolbar"
       },
       "panel": {
         "$type": "color",
-        "$value": "#171718",
-        "$description": "面板"
+        "$value": "#171719",
+        "$description": "Panel"
       },
       "panel2": {
         "$type": "color",
-        "$value": "#202022",
-        "$description": "浮层"
+        "$value": "#222225",
+        "$description": "Overlay"
       },
       "border": {
         "$type": "color",
-        "$value": "#2b2b2e",
-        "$description": "结构线"
+        "$value": "#252528",
+        "$description": "Structure line"
       },
       "border-strong": {
         "$type": "color",
-        "$value": "#4a4a4e",
-        "$description": "浮层边界"
+        "$value": "#34343a",
+        "$description": "Overlay border"
       },
       "text": {
         "$type": "color",
-        "$value": "#ececec",
-        "$description": "正文"
+        "$value": "#f2f2f3",
+        "$description": "Body text"
       },
       "text-strong": {
         "$type": "color",
         "$value": "#fafafa",
-        "$description": "强调文字"
+        "$description": "Emphasis text"
       },
       "muted": {
         "$type": "color",
-        "$value": "#b3b3b3",
-        "$description": "辅助文字"
+        "$value": "#a1a1aa",
+        "$description": "Helper text"
       },
       "faint": {
         "$type": "color",
-        "$value": "#8d8d91",
-        "$description": "元数据"
+        "$value": "#8c8c94",
+        "$description": "Metadata"
       },
       "accent": {
         "$type": "color",
         "$value": "#e8e8e8",
-        "$description": "主强调 · 纸白"
+        "$description": "Primary accent · cobalt"
       },
       "amber": {
         "$type": "color",
         "$value": "#c8c8c8",
-        "$description": "播放 / 提醒 · 琥珀"
+        "$description": "Playhead / notice · amber"
       },
       "danger": {
         "$type": "color",
         "$value": "#e2e2e2",
-        "$description": "危险 · 珊瑚红"
+        "$description": "Danger · dusty rose"
       },
       "success": {
         "$type": "color",
         "$value": "#dedede",
-        "$description": "就绪 · 钢蓝"
+        "$description": "Ready · sage"
       }
     },
     "radius": {
@@ -94,11 +94,11 @@
     "typography": {
       "body": {
         "$type": "fontFamily",
-        "$value": "Segoe UI, Microsoft YaHei, system-ui, sans-serif"
+        "$value": "\"Inter\", \"Plus Jakarta Sans\", \"Geist\", \"MiSans\", \"HarmonyOS Sans SC\", \"PingFang SC\", \"Noto Sans SC\", \"Segoe UI Variable Text\", \"Segoe UI\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, sans-serif"
       },
       "mono": {
         "$type": "fontFamily",
-        "$value": "Cascadia Mono, Consolas, monospace"
+        "$value": "\"JetBrains Mono\", \"Geist Mono\", \"Cascadia Mono\", \"Cascadia Code\", \"SFMono-Regular\", Consolas, monospace"
       }
     }
   },
@@ -107,77 +107,77 @@
       "bg": {
         "$type": "color",
         "$value": "#0b0b0c",
-        "$description": "画布"
+        "$description": "Canvas"
       },
       "bg-elev": {
         "$type": "color",
         "$value": "#111112",
-        "$description": "顶栏 / 播放器"
+        "$description": "Top bar / player"
       },
       "toolbar": {
         "$type": "color",
         "$value": "#0e0e0f",
-        "$description": "工具栏"
+        "$description": "Toolbar"
       },
       "panel": {
         "$type": "color",
-        "$value": "#171718",
-        "$description": "面板"
+        "$value": "#171719",
+        "$description": "Panel"
       },
       "panel2": {
         "$type": "color",
-        "$value": "#202022",
-        "$description": "浮层"
+        "$value": "#222225",
+        "$description": "Overlay"
       },
       "border": {
         "$type": "color",
-        "$value": "#2b2b2e",
-        "$description": "结构线"
+        "$value": "#1c1c1c",
+        "$description": "Structure line"
       },
       "border-strong": {
         "$type": "color",
-        "$value": "#4a4a4e",
-        "$description": "浮层边界"
+        "$value": "#282828",
+        "$description": "Overlay border"
       },
       "text": {
         "$type": "color",
-        "$value": "#ececec",
-        "$description": "正文"
+        "$value": "#f2f2f3",
+        "$description": "Body text"
       },
       "text-strong": {
         "$type": "color",
         "$value": "#fafafa",
-        "$description": "强调文字"
+        "$description": "Emphasis text"
       },
       "muted": {
         "$type": "color",
-        "$value": "#b3b3b3",
-        "$description": "辅助文字"
+        "$value": "#a1a1aa",
+        "$description": "Helper text"
       },
       "faint": {
         "$type": "color",
-        "$value": "#8d8d91",
-        "$description": "元数据"
+        "$value": "#8c8c94",
+        "$description": "Metadata"
       },
       "accent": {
         "$type": "color",
-        "$value": "#f2f2f2",
-        "$description": "主强调 · 纸白"
+        "$value": "#5b8cff",
+        "$description": "Primary accent · cobalt"
       },
       "amber": {
         "$type": "color",
-        "$value": "#e8aa5f",
-        "$description": "播放 / 提醒 · 琥珀"
+        "$value": "#d4a15f",
+        "$description": "Playhead / notice · amber"
       },
       "danger": {
         "$type": "color",
-        "$value": "#e66d76",
-        "$description": "危险 · 珊瑚红"
+        "$value": "#d9828c",
+        "$description": "Danger · dusty rose"
       },
       "success": {
         "$type": "color",
-        "$value": "#9cbfef",
-        "$description": "就绪 · 钢蓝"
+        "$value": "#7fb8a3",
+        "$description": "Ready · sage"
       }
     },
     "radius": {
@@ -197,17 +197,17 @@
     "typography": {
       "body": {
         "$type": "fontFamily",
-        "$value": "Segoe UI, Microsoft YaHei, system-ui, sans-serif"
+        "$value": "\"Inter\", \"Plus Jakarta Sans\", \"Geist\", \"MiSans\", \"HarmonyOS Sans SC\", \"PingFang SC\", \"Noto Sans SC\", \"Segoe UI Variable Text\", \"Segoe UI\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, sans-serif"
       },
       "mono": {
         "$type": "fontFamily",
-        "$value": "Cascadia Mono, Consolas, monospace"
+        "$value": "\"JetBrains Mono\", \"Geist Mono\", \"Cascadia Mono\", \"Cascadia Code\", \"SFMono-Regular\", Consolas, monospace"
       }
     }
   },
   "$themes": [
     {
-      "name": "灰度先行 Mono",
+      "name": "Grayscale First Mono",
       "group": "Theme",
       "description": "Stage 1 pure grayscale hierarchy pass",
       "isSource": false,
@@ -219,7 +219,7 @@
     {
       "name": "Signal Desk",
       "group": "Theme",
-      "description": "Stage 2 monochrome-first palette: neutral black/white base with sparse amber/red/steel-blue accents",
+      "description": "Stage 2 refined palette: neutral charcoal surfaces with a single cobalt-blue primary and low-saturation semantic states",
       "isSource": true,
       "selectedTokenSets": {
         "Mono": "disabled",

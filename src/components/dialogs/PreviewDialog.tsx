@@ -4,6 +4,7 @@ import { useApp } from "@/store";
 import { actions } from "@/app/controller";
 import type { PreviewData, PreviewRow } from "@/lib/types";
 import { fmtShift } from "@/lib/format";
+import { useT } from "@/lib/useT";
 import {
   Dialog,
   DialogBody,
@@ -20,35 +21,30 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { CorrectionShiftChart } from "../CorrectionShiftChart";
 import { cn } from "@/lib/utils";
 
-function rowMeta(row: PreviewRow): string {
+function rowMeta(row: PreviewRow, t: (key: string, vars?: Record<string, string | number>) => string): string {
   if (row.kind === "repeat" && row.repeat) {
     const rep = row.repeat;
     if (rep.kind === "tokens") {
       const bits = (rep.groups || []).map((g) => g.text + "×" + g.count).join(" · ");
-      return (
-        "单字重复展开" +
-        (bits ? " · " + bits : "") +
-        " · 共 " +
-        row.count +
-        " 字 · 置信 " +
-        Math.round((rep.conf || 0) * 100) +
-        "%"
-      );
+      return [
+        t("Token repeat expansion"),
+        bits,
+        t("{count} words", { count: row.count }),
+        t("Conf {pct}%", { pct: Math.round((rep.conf || 0) * 100) })
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
-    return (
-      "检测到 " +
-      rep.count +
-      " 次重复 · 展开 " +
-      row.count +
-      " 字 · 置信 " +
-      Math.round((rep.conf || 0) * 100) +
-      "%"
-    );
+    return t("Detected {count} repeats · expanded to {words} words · confidence {pct}%", {
+      count: rep.count,
+      words: row.count,
+      pct: Math.round((rep.conf || 0) * 100)
+    });
   }
-  const bits = [row.count + " 字", "最大 " + fmtShift(row.maxShiftMs / 1000)];
-  if (row.uniCount) bits.push("整行后移");
-  else if (row.ctcCount) bits.push("逐字 CTC");
-  bits.push("置信 " + Math.round(row.avgConf * 100) + "%");
+  const bits = [t("{count} words", { count: row.count }), t("Max {shift}", { shift: fmtShift(row.maxShiftMs / 1000) })];
+  if (row.uniCount) bits.push(t("Whole-line shift"));
+  else if (row.ctcCount) bits.push(t("Per-word CTC"));
+  bits.push(t("Conf {pct}%", { pct: Math.round(row.avgConf * 100) }));
   return bits.join(" · ");
 }
 
@@ -63,6 +59,7 @@ export interface PreviewDialogViewProps {
 export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine }: PreviewDialogViewProps) {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState("rows");
+  const t = useT();
 
   useEffect(() => {
     if (preview) {
@@ -94,11 +91,14 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
       >
         <DialogHeader>
           <div>
-            <DialogTitle>修正预览</DialogTitle>
+            <DialogTitle>{t("Correction preview")}</DialogTitle>
             <DialogDescription id="corr-preview-desc">
               {preview
-                ? `建议改动 ${preview.changedWords} 字 · ${preview.rowCount} 行；勾选要应用的行`
-                : "勾选要应用的行"}
+                ? t("Suggesting {words} word changes across {rows} lines; tick the rows to apply", {
+                    words: preview.changedWords,
+                    rows: preview.rowCount
+                  })
+                : t("Tick the rows to apply")}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -108,30 +108,30 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
             <>
               <div className="corr-preview-summary flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-bg/50 px-3 py-2 text-[12.5px] text-muted">
                 <span>
-                  来源：<b className="font-medium text-text-strong">{preview.sourceLabel}</b>
+                  {t("Source:")} <b className="font-medium text-text-strong">{preview.sourceLabel}</b>
                 </span>
                 <span>
-                  总改动 <b className="font-medium text-text-strong">{preview.changedWords}</b> 字
+                  {t("Total changes")} <b className="font-medium text-text-strong">{preview.changedWords}</b> {t("words")}
                 </span>
                 {preview.uncertain ? (
                   <span>
-                    低置信 <b className="font-medium text-amber">{preview.uncertain}</b> 字
+                    {t("Low confidence")} <b className="font-medium text-amber">{preview.uncertain}</b> {t("words")}
                   </span>
                 ) : null}
                 {preview.repeatCount ? (
                   <span>
-                    重复句 <b className="font-medium text-accent">{preview.repeatCount}</b> 行
+                    {t("Repeat lines")} <b className="font-medium text-accent">{preview.repeatCount}</b> {t("lines")}
                   </span>
                 ) : null}
               </div>
               <p className="m-0 mb-3 mt-2.5 text-[12.5px] leading-relaxed text-muted">
-                默认只勾选证据较强的行；重复句会展开成实际唱出的多遍。整行统一后移的行请先试听再勾选。应用后可用 Ctrl+Z 整体撤销。
+                {t("Only rows with strong evidence are ticked by default; repeated lines expand into the number of times actually sung. Audition rows with whole-line shifts before ticking. Ctrl+Z undoes everything after applying.")}
               </p>
 
               <Tabs value={tab} onValueChange={setTab}>
                 <TabsList>
-                  <TabsTrigger value="rows">逐行改动</TabsTrigger>
-                  <TabsTrigger value="chart">位移分布</TabsTrigger>
+                  <TabsTrigger value="rows">{t("Per-line changes")}</TabsTrigger>
+                  <TabsTrigger value="chart">{t("Shift distribution")}</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="rows">
@@ -154,24 +154,25 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                               id={checkboxId}
                               checked={on}
                               onCheckedChange={(v) => toggle(row.key, !!v)}
-                              aria-label={
-                                "应用第 " + row.lineNo + " 行" + (row.kind === "repeat" ? "的重复展开" : "的修正")
-                              }
+                              aria-label={t("Apply line {n} {kind}", {
+                                n: row.lineNo,
+                                kind: row.kind === "repeat" ? t("repeat expansion") : t("correction")
+                              })}
                               className="mt-0.5"
                             />
                             <label htmlFor={checkboxId} className="min-w-0 flex-1 cursor-pointer">
                               <div className="corr-preview-title flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                 <b className="text-[13px] font-semibold text-text-strong">
-                                  第 {row.lineNo} 行
+                                  {t("Line {n}", { n: row.lineNo })}
                                   {row.kind === "repeat" ? (
                                     <Badge variant="accent" className="ml-1.5 align-middle">
-                                      重复展开
+                                      {t("Repeat expansion")}
                                     </Badge>
                                   ) : null}
                                 </b>
                                 <span className="min-w-0 break-words text-[13px] text-text-soft">{row.text}</span>
                               </div>
-                              <div className="corr-preview-meta mt-1 text-[12px] text-faint">{rowMeta(row)}</div>
+                              <div className="corr-preview-meta mt-1 text-[12px] text-faint">{rowMeta(row, t)}</div>
                             </label>
                             <Button
                               variant="secondary"
@@ -180,13 +181,13 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                               onClick={() => onPlayLine(row.lineId)}
                             >
                               <Play className="size-3 fill-current stroke-none" aria-hidden="true" />
-                              试听本行
+                              {t("Audition line")}
                             </Button>
                           </div>
 
                           <details className="corr-preview-diffs ml-[26px] mt-2">
                             <summary className="cursor-pointer select-none text-[12px] font-medium text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/50">
-                              {row.kind === "repeat" ? "查看重复展开" : "查看逐字改动"}
+                              {row.kind === "repeat" ? t("View repeat expansion") : t("View word changes")}
                             </summary>
                             <div className="mt-1.5 space-y-1">
                               {row.kind === "repeat" && rep ? (
@@ -203,7 +204,7 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                                         {g.start.toFixed(2)}–{g.end.toFixed(2)}
                                       </span>
                                       <span className="text-faint">
-                                        展开为 {g.count} 个「{g.text}」
+                                        {t("Expand into {count} × “{text}”", { count: g.count, text: g.text })}
                                       </span>
                                     </div>
                                   ))
@@ -219,7 +220,7 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                                           key={gi}
                                           className="corr-diff flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-bg/50 px-2 py-1 text-[12px]"
                                         >
-                                          <span className="font-medium text-text-strong">第 {gi + 1} 遍</span>
+                                          <span className="font-medium text-text-strong">{t("Pass {n}", { n: gi + 1 })}</span>
                                           <span className="font-mono tabular-nums text-muted">
                                             {ws[0].start.toFixed(2)}–{ws[ws.length - 1].end.toFixed(2)}
                                           </span>
@@ -253,14 +254,14 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                                       </span>
                                       {d.low ? (
                                         <span className="corr-diff-low text-[11.5px] font-medium text-amber">
-                                          待确认
+                                          {t("Flagged")}
                                         </span>
                                       ) : null}
                                     </div>
                                   ))}
                                   {row.moreCount > 0 ? (
                                     <div className="corr-diff-more px-2 text-[12px] text-faint">
-                                      …另有 {row.moreCount} 字
+                                      {t("…and {count} more words", { count: row.moreCount })}
                                     </div>
                                   ) : null}
                                 </>
@@ -282,7 +283,7 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
         </DialogBody>
 
         <DialogFooter>
-          <span className="mr-auto text-[12px] text-faint">已选 {selectedWords} 字</span>
+          <span className="mr-auto text-[12px] text-faint">{t("Selected {count} words", { count: selectedWords })}</span>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               id="corr-all"
@@ -294,7 +295,7 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                 setSelected(next);
               }}
             >
-              全选
+              {t("Select all")}
             </Button>
             <Button
               id="corr-none"
@@ -302,10 +303,10 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
               size="sm"
               onClick={() => setSelected({})}
             >
-              全不选
+              {t("Select none")}
             </Button>
             <Button id="corr-cancel" variant="secondary" size="md" onClick={onClose}>
-              取消
+              {t("Cancel")}
             </Button>
             <Button
               id="corr-apply"
@@ -316,7 +317,7 @@ export function PreviewDialogView({ open, preview, onClose, onApply, onPlayLine 
                 onApply(rows.filter((r) => selected[r.key]).map((r) => r.key))
               }
             >
-              {selectedWords ? `应用选中（${selectedWords} 字）` : "应用选中"}
+              {selectedWords ? t("Apply selected ({count} words)", { count: selectedWords }) : t("Apply selected")}
             </Button>
           </div>
         </DialogFooter>

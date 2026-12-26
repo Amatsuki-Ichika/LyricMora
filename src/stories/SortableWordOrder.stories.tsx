@@ -49,6 +49,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const DragAndKeyboard: Story = {
-  name: "字序列表（dnd-kit 拖拽 / 键盘）",
+  name: "Word order list (dnd-kit drag / keyboard)",
   render: () => <SortableDemo />
 };

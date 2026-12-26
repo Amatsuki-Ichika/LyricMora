@@ -59,7 +59,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BarChart: Story = {
-  name: "逐行最大位移（Recharts）",
+  name: "Max per-line shift (Recharts)",
   render: () => (
     <div className="w-[min(680px,92vw)]">
       <CorrectionShiftChart rows={rows} />
@@ -68,7 +68,7 @@ export const BarChart: Story = {
 };
 
 export const RepeatOnly: Story = {
-  name: "仅重复句（无位移数据）",
+  name: "Repeat-only rows (no shift data)",
   render: () => (
     <div className="w-[min(680px,92vw)]">
       <CorrectionShiftChart rows={repeatOnly} />

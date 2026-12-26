@@ -1,9 +1,21 @@
 {
-  "name": "lyricflow",
+  "name": "lyricmora",
   "version": "0.1.0",
   "private": true,
-  "description": "Visual per-word lyric timing editor with continuous timeline, Storybook and optional local high-accuracy alignment.",
-  "license": "MIT",
+  "description": "Local-first per-word lyric timing editor for the browser and Windows desktop with bilingual UI, continuous timeline and local high-accuracy alignment.",
+  "license": "AGPL-3.0-or-later",
+  "author": "LyricMora contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Amatsuki-Ichika/LyricMora.git"
+  },
+  "homepage": "https://github.com/Amatsuki-Ichika/LyricMora#readme",
+  "bugs": {
+    "url": "https://github.com/Amatsuki-Ichika/LyricMora/issues"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "start": "vite --host 127.0.0.1 --port 8791",
@@ -11,12 +23,16 @@
     "build:web": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:js": "node --check js/formats.js && node --check js/romaji.js && node --check js/beat.js && node --check js/align.js && node --check js/audio.js && node --check js/timeline.js",
+    "check:js": "node --check js/formats.js && node --check js/romaji.js && node --check js/beat.js && node --check js/audio.js && node --check js/timeline.js",
     "test:ui": "npm run build && playwright test",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build",
     "design:penpot": "node design/penpot/build.mjs",
-    "design:screens": "node design/screens/capture.mjs"
+    "design:screens": "node design/screens/capture.mjs",
+    "mock:github": "node design/github-preview/build.mjs",
+    "desktop": "npm --prefix desktop start",
+    "desktop:install": "npm --prefix desktop install",
+    "desktop:package": "npm run build && npm --prefix desktop run package"
   },
   "devDependencies": {
     "@penpot/library": "^1.3.0",

@@ -17,7 +17,7 @@ export default meta;
 type Story = StoryObj<typeof EmptyStateView>;
 
 export const Onboarding: Story = {
-  name: "空状态 · 引导与格式",
+  name: "Empty state · onboarding and formats",
   render: (args) => (
     <div className="relative h-[420px] w-[min(900px,90vw)] overflow-hidden rounded-lg border border-border bg-bg pb-6">
       <EmptyStateView {...args} />

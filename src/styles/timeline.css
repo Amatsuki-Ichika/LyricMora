@@ -10,8 +10,7 @@
 }
 #timeline:focus { outline: none; }
 
-#fx-canvas, #bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#fx-canvas { z-index: 0; }
+#bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #bg-canvas { z-index: 1; }
 
 #scroller {
@@ -37,8 +36,8 @@
   justify-content: center;
   padding: 0 9px;
   border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 11%, transparent);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
   overflow: hidden;
   cursor: grab;
   user-select: none;
@@ -46,8 +45,8 @@
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
 #timeline:not(.is-scrolling) .word:hover {
-  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--text) 28%, transparent);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   z-index: 12;
 }
 .word.dragging { cursor: grabbing; z-index: 30; transition: none; }
@@ -57,8 +56,8 @@
 
 .word.micro {
   padding: 0 1px;
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--text) 24%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .word.micro .w-handle { width: 3px; }
 .word.micro .w-handle::after { height: 10px; }
@@ -77,14 +76,15 @@
 
 .word.selected {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
   z-index: 20;
 }
-.word.in-line { border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
-.word.in-line:not(.selected) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.word.in-line { border-color: color-mix(in srgb, var(--text) 20%, transparent); }
+.word.in-line:not(.selected) { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .word.playing-line:not(.selected):not(.in-line) {
-  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .word .wtext {
@@ -147,8 +147,8 @@
 .word.ghost-word .wtext { color: var(--muted); font-weight: 500; letter-spacing: 0.06em; }
 
 .word.locked-word {
-  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  background: var(--success-soft);
 }
 .word .wlock {
   position: absolute;
@@ -158,8 +158,8 @@
   place-items: center;
   width: 13px;
   height: 13px;
-  color: var(--accent);
-  opacity: 0.9;
+  color: var(--success);
+  opacity: 0.95;
   pointer-events: none;
   z-index: 3;
 }
@@ -168,12 +168,12 @@
   height: 10px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .word.micro .wlock, .word.tiny .wlock { display: none; }
-.word.manual-word { border-bottom-color: color-mix(in srgb, var(--accent) 64%, transparent); }
+.word.manual-word { border-bottom-color: color-mix(in srgb, var(--amber) 75%, transparent); }
 .word.uncertain-word {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--amber) 68%, transparent);
@@ -257,7 +257,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.line-chip.playing .ln { background: var(--accent-soft); color: var(--accent); }
+.line-chip.playing .ln { background: var(--accent); color: var(--on-accent); }
 .line-chip.selected .ln { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .line-chip .lp { overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: 0.85; }
 .line-chip .lplay {

@@ -3,7 +3,7 @@ import { PreviewDialogView } from "@/components/dialogs/PreviewDialog";
 import type { PreviewData } from "@/lib/types";
 
 const preview: PreviewData = {
-  sourceLabel: "本地高精度 · 日语 CTC + 多语种",
+  sourceLabel: "Local high accuracy · Japanese CTC + multilingual",
   changedWords: 9,
   rowCount: 3,
   repeatCount: 1,
@@ -86,10 +86,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const CorrectionPreview: Story = {
-  name: "修正预览（逐行 / 重复 / Recharts）",
+  name: "Correction preview (rows / repeats / Recharts)",
   render: () => (
     <div className="min-h-[640px] bg-bg p-8 text-muted">
-      <p className="m-0 text-[13px]">背景工作台（弹窗以固定定位覆盖在 Portal 中）</p>
+      <p className="m-0 text-[13px]">Background workbench (the dialog overlays through a fixed Portal)</p>
       <PreviewDialogView
         open
         preview={preview}

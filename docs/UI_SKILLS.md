@@ -1,135 +1,169 @@
-# 前端设计 Skill 与四步工具栈落地记录
+# Frontend Design Skills and Four-Step Tool Stack Record
 
-本文件记录三轮工作：
+This document records six rounds of work:
 
-1. **第一轮**：逐份阅读 UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的原始说明，并用其规则把界面重做为 Signal Desk 方向。
-2. **第二轮**：按用户要求把“四步工具栈”全部落地——设计 skill → Penpot / shadcn/ui + Tailwind + Radix + Lucide → Motion / Magic UI / Floating UI / Sonner / dnd-kit / Recharts → Storybook + Playwright；同时把歌词预览框缩为三行且不遮挡其他元素。
-3. **第三轮**（当前）：按用户反馈修正配色理解——**整个页面以黑白为主色，其他颜色只作强调色，移除绿色/青色**；修复宽屏下罗马音按钮文字溢出压到相邻按钮；修复播放时横向滚动卡顿（调色板缓存、HUD/Player 改为 store 订阅直写 DOM、滚动期间关闭 hover 过渡、波形单路径绘制）。
+1. **Round 1**: read the original instructions of UI UX Pro Max, Taste Skill, Emil Kowalski Skills and Impeccable one by one, then rebuilt the interface in the Signal Desk direction using their rules.
+2. **Round 2**: implemented the full requested “four-step tool stack” — design skills → Penpot / shadcn/ui + Tailwind + Radix + Lucide → Motion / Magic UI / Floating UI / Sonner / dnd-kit / Recharts → Storybook + Playwright; also reduced the lyric preview to three lines that never cover other elements.
+3. **Round 3**: revised palette interpretation per feedback — the page became primarily monochrome, with color used only as accents and green/cyan removed; fixed the wide-screen romaji button text overflow; fixed horizontal-scroll jank during playback (palette caching, HUD/Player writing DOM via store subscriptions, hover transitions disabled while scrolling, single-path waveform fill).
+4. **Round 4**: renamed the project to **LyricMora**; right-aligned the top-bar actions (Audio → Help); fixed pointer-focused buttons/sliders swallowing global shortcuts; changed the inspector into an overlay drawer on the right of the timeline region so opening/closing no longer changes main page geometry.
+5. **Round 5**: first tried a deep-blue multi-accent palette, then rolled it back per feedback and re-optimized with the [`tinydesign-wq/chris-skills`](https://github.com/tinydesign-wq/chris-skills) `de-ai-ui` workflow — neutral charcoal surfaces + a single cobalt accent (≤5% area) + low-saturation amber/dusty-rose/sage semantic colors; unified 8px spacing grid, removed colored tiers and redundant borders, Lucide 1.5px icons, refined charts, modern sans-serif stack and `tabular-nums`, purified copy.
+6. **Round 6 (current)**: added full English / Simplified Chinese interface localization with a top-bar language switch; made all documentation English-first with an additional Chinese README and English technical terms preserved in the Chinese README; removed the spectrum background and the big-playhead toggle (playhead always on); removed the browser quick aligner so smart correction uses only local high accuracy; relaxed responsive label breakpoints; added `for-the-badge` badges to the README; trimmed the release notes to avoid repeating the README.
 
-## 一、阅读来源（2026-12-17，浅克隆官方仓库）
+## 1. Sources read (2026-12-17, shallow-cloned official repositories)
 
-| Skill | 仓库（main） | 已阅读的核心文件 |
+| Skill | Repository (main) | Core files read |
 | --- | --- | --- |
-| UI UX Pro Max | `nextlevelbuilder/ui-ux-pro-max-skill` | `.claude/skills/ui-ux-pro-max/SKILL.md`、`references/pro-rules.md`、`references/quick-reference.md`；实际运行 `scripts/search.py` 做设计系统、style、product、color、ux 检索 |
-| Taste Skill (`design-taste-frontend` 2.5.1) | `Leonxlnx/taste-skill` | `skills/taste-skill/SKILL.md`、`references/system.md`、`references/motion.md`、`references/copy-tells.md` |
-| Emil Kowalski Skills | `emilkowalski/skills` | `README.md`、`skills/emil-design-eng/SKILL.md`、`skills/animate/SKILL.md` + `RECIPES.md`、`skills/review-animations/SKILL.md` + `STANDARDS.md`、`skills/find-animation-opportunities/SKILL.md`、`skills/gestures/SKILL.md`、`skills/animation-performance/SKILL.md`、`skills/pick-ui-library/SKILL.md`、`skills/ask-sonner/SKILL.md`、`skills/learn-taste/SKILL.md` |
-| Impeccable (4.13.16) | `pbakaus/impeccable` | `.claude/skills/impeccable/SKILL.md`、`skill/reference/craft-floor.md`、`new-work.md`、`operate.md`、`mode-operate.md`、`critique.md`、`critique-rubric.md`、`layout.md`、`typeset.md`、`animate.md`、`onboard.md`、`adapt.md`、`polish.md`、`distill.md` |
+| UI UX Pro Max | `nextlevelbuilder/ui-ux-pro-max-skill` | `.claude/skills/ui-ux-pro-max/SKILL.md`, `references/pro-rules.md`, `references/quick-reference.md`; ran `scripts/search.py` for design system, style, product, color and UX queries |
+| Taste Skill (`design-taste-frontend` 2.5.1) | `Leonxlnx/taste-skill` | `skills/taste-skill/SKILL.md`, `references/system.md`, `references/motion.md`, `references/copy-tells.md` |
+| Emil Kowalski Skills | `emilkowalski/skills` | `README.md`, `skills/emil-design-eng/SKILL.md`, `skills/animate/SKILL.md` + `RECIPES.md`, `skills/review-animations/SKILL.md` + `STANDARDS.md`, `skills/find-animation-opportunities/SKILL.md`, `skills/gestures/SKILL.md`, `skills/animation-performance/SKILL.md`, `skills/pick-ui-library/SKILL.md`, `skills/ask-sonner/SKILL.md`, `skills/learn-taste/SKILL.md` |
+| Impeccable (4.13.16) | `pbakaus/impeccable` | `.claude/skills/impeccable/SKILL.md`, `skill/reference/craft-floor.md`, `new-work.md`, `operate.md`, `mode-operate.md`, `critique.md`, `critique-rubric.md`, `layout.md`, `typeset.md`, `animate.md`, `onboard.md`, `adapt.md`, `polish.md`, `distill.md` |
 
-Impeccable 的 CLI（`impeccable context` / `detect` / `shot`）在当前环境未安装；按其 `SKILL.md` 的 fallback 条款，直接读取项目代码与 `craft-floor.md`，用 Playwright 截图和 axe-core 审计代替对应检查步骤，并把结论落盘为 [`DESIGN.md`](../DESIGN.md)。
+The Impeccable CLI (`impeccable context` / `detect` / `shot`) was not installed in this environment; following its `SKILL.md` fallback clause, project code and `craft-floor.md` were read directly, Playwright screenshots and axe-core audits replaced the CLI checks, and conclusions were written to [`DESIGN.md`](../DESIGN.md).
 
-## 二、关键检索结果（UI UX Pro Max）
+## 2. Key query results (UI UX Pro Max)
 
-`search.py "productivity audio editor tool lyrics timing studio" --design-system --density 8 --motion 5 --variance 5` 返回：
+`search.py "productivity audio editor tool lyrics timing studio" --design-system --density 8 --motion 5 --variance 5` returned:
 
-- Pattern：**App Shell**（工具栏动作、高信息密度、键盘导航，无营销 hero）。
-- Style：**Flat Design**（清晰 1px 边界、高对比中性面、克制阴影与动效）。
-- Color：检索最初给出 teal focus + action orange；第二轮曾据此做出石油青底 + 青色信号，第三轮按用户明确反馈改为**黑白主色 + 强调色**（纸白主强调 + 琥珀/珊瑚红/钢蓝，不使用绿色）。
-- Anti-patterns：复杂 onboarding、慢性能；Pre-Delivery Checklist：SVG 图标、可见焦点、对比度、reduced-motion、375/768/1024/1440 适配、可点击 cursor。
-- `--domain style "dark professional creative tool"` 命中 **Adobe Spectrum**，支持“专业工具而非炫技页面”的方向。
+- Pattern: **App Shell** (toolbar actions, high information density, keyboard navigation, no marketing hero).
+- Style: **Flat Design** (clear 1px boundaries, high-contrast neutral surfaces, restrained shadows and motion).
+- Color: the query first suggested teal focus + action orange; round 2 built a petrol-teal base + cyan signals from it, round 3 moved to monochrome with accents, and round 5 rolled back over-coloring and converged on **neutral charcoal + a single cobalt accent** (≤5% area) + low-saturation amber/dusty-rose/sage status colors per chris-skills / de-ai-ui.
+- Anti-patterns: complex onboarding, slow performance; Pre-Delivery Checklist: SVG icons, visible focus, contrast, reduced-motion, 375/768/1024/1440 adaptation, clickable cursors.
+- `--domain style "dark professional creative tool"` matched **Adobe Spectrum**, supporting the “professional tool, not showcase page” direction.
 
-## 三、逐 skill 落地
+## 3. Applying each skill
 
 ### 1. UI UX Pro Max
 
-- 采用 App Shell + Flat Design：顶栏 / 工具栏 / 三行歌词预览 / 时间轴 / 检查器 / 播放器结构；去掉装饰性光晕、渐变与玻璃。
-- 语义令牌 + 对比度：令牌集中在 `src/styles/tokens.css`，通过 `src/styles/app.css` 的 Tailwind v4 `@theme inline` 映射到工具类；正文与弱化文字均 ≥ 4.5:1。
-- 优先级规则：可见焦点环（2px）、图标按钮可访问名称、原生控件语义、Lucide SVG 图标、按钮按下反馈、hover 过渡、`prefers-reduced-motion`、移动端无页面横向溢出。
-- 关键修复：保留页面缩放（无 `maximum-scale`）；可滚动弹窗正文与字序列表可聚焦；进度条 `role="slider"`；所有按钮有可访问名。
-- 新增：**先黑白再上色**——`[data-theme="mono"]` 做纯灰度层级校验，最终 `:root` 仍以黑白为主色，只把少量色相留给状态强调。
+- Adopted App Shell + Flat Design: top bar / toolbar / three-line lyric preview / timeline / inspector / player structure; removed decorative glow, gradients and glass.
+- Semantic tokens + contrast: tokens live in `src/styles/tokens.css` and map to utilities via Tailwind v4 `@theme inline` in `src/styles/app.css`; body and muted text are both ≥ 4.5:1.
+- Priority rules: visible focus ring (2px), accessible names on icon buttons, native control semantics, Lucide SVG icons, button press feedback, hover transitions, `prefers-reduced-motion`, no horizontal page overflow on mobile.
+- Key fixes: keep page zoom (no `maximum-scale`); scrollable dialog bodies and word-order list are focusable; progress is `role="slider"`; every button has an accessible name.
+- Addition: **grayscale before color** — `[data-theme="mono"]` validates hierarchy in grayscale, then final `:root` uses neutral charcoal + a single cobalt accent + low-saturation semantic colors; cobalt only handles primary actions/selection/focus/progress/current lyric at ≤5% area, while the rest builds hierarchy through neutral steps and spacing.
 
-### 2. Taste Skill（`design-taste-frontend` 2.5.1）
+### 2. Taste Skill (`design-taste-frontend` 2.5.1)
 
-它主要面向营销站点；只采用与工具型产品相通的规则，没有照搬 hero / 照片 / section / footer 那一套：
+Aimed mainly at marketing sites; only rules shared with tool products were adopted — no hero/photo/section/footer copying:
 
-- 一套系统：一种字体家族、一个圆角体系、一套按钮/控件/浮层词汇。
-- 禁止紫色/薰衣草强调色、渐变文字、装饰性径向渐变/玻璃模糊/单侧色条/顶部渐变发丝线；扁平表面、1px 结构线、浮层用带偏移软阴影。
-- 按下的 120ms `scale(.97)` 反馈、无回弹/过冲、hover 仅在精细指针、退出快于进入、减弱动效保留透明度/颜色反馈。
-- 文案：不用 AI 套话/感叹号/空洞承诺；空状态直接说明“会出现什么、为什么有用、如何开始、操作说明入口”。
-- 浏览器验收：在 1440 / 1024 / 390 / 320 真实渲染并截图检查。
+- One system: one font family, one radius system, one vocabulary of buttons/controls/overlays.
+- No purple/lavender accents, gradient text, decorative radial gradients/glass blur/single-side color bars/top gradient hairlines; flat surfaces, 1px structure lines, offset soft shadows on overlays.
+- 120ms `scale(.97)` press feedback, no bounce/overshoot, hover only on fine pointers, exits faster than entrances, reduced motion keeps opacity/color feedback.
+- Copy: no AI clichés/exclamation marks/empty promises; the empty state states “what appears, why it helps, how to start, where the operation guide is”.
+- Browser acceptance at 1440 / 1024 / 390 / 320 with real rendering and screenshots.
 
 ### 3. Emil Kowalski Skills
 
-**落地**
+**Implemented**
 
-- 曲线与时长：`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`、`--ease-in-out`、`--ease-drawer`；按下 120ms；Tooltip 125ms；菜单 180/120ms；检查器 180/120ms；弹窗 240/160ms；Toast 260ms；HUD 180ms。
-- 按下 `scale(0.97)`；无 `scale(0)` 入场；弹窗居中；菜单/Tooltip 使用触发点 `transform-origin`。
-- **Tooltip**：Radix Tooltip Provider（`delayDuration=380`、`skipDelayDuration=450`、`disableHoverableContent`）实现首次延迟 380ms（`data-state="delayed-open"`）、相邻 450ms 内即时无动画（`data-state="instant-open"`、`animate-none`）、离开立即关闭。
-- **导出菜单**：Floating UI 负责定位与防溢出（`offset` + `flip` + `shift` + `size`），Motion 负责 origin 感知进入/退出；键盘打开 `data-instant="true"` 跳过动画并聚焦第一项。
-- **Toasts**：`ask-sonner` 的原则与现成组件一起采用——Sonner 负责实现（状态图标、同轴进出、`visibleToasts=1`、弹窗打开时自动移到右上角）。
-- **性能**：进度条 / HUD 进度 / 播放进度用 `transform: scaleX()` 或 `translateX(cqw)`；播放头同位更新改为 `store.subscribe` 直写 DOM，不触发 React 逐帧渲染；滚动期间关闭字块 hover 过渡；Canvas 调色板缓存、波形单路径填充；hover 位移只在 `(hover: hover) and (pointer: fine)`；焦点环不参与过渡。
-- **拖拽**：连续时间轴仍使用 1:1 原生 pointer + rAF（磁吸节点/空白删除/行内缩放），不套弹簧；检查器字序列表使用 dnd-kit。
-- **`pick-ui-library`**：用户明确要求四步全量采用，因此上一轮“全部不引入 React 库”的结论被取代；按“够用且可维护”保留连续时间轴引擎为原生实现，仅在其周围用 React + 上述库重构界面。
+- Curves and durations: `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, `--ease-in-out`, `--ease-drawer`; press 120ms; tooltip 125ms; menu 180/120ms; inspector 180/120ms; dialog 240/160ms; toast 260ms; HUD 180ms.
+- Press `scale(0.97)`; no `scale(0)` entrance; dialogs centered; menus/tooltips use the trigger point as `transform-origin`.
+- **Tooltip**: Radix Tooltip Provider (`delayDuration=380`, `skipDelayDuration=450`, `disableHoverableContent`) gives first delay 380ms (`data-state="delayed-open"`), instant hand-off within 450ms (`data-state="instant-open"`, `animate-none`), immediate close on leave.
+- **Export menu**: Floating UI handles positioning and collision (`offset` + `flip` + `shift` + `size`), Motion handles origin-aware enter/exit; keyboard open (`data-instant="true"`) skips animation and focuses the first item.
+- **Toasts**: `ask-sonner` principles with the ready-made component — Sonner provides status icons, same-axis enter/exit, `visibleToasts=1`, and moving to the top-right while dialogs are open.
+- **Performance**: progress bars / HUD progress / playback progress use `transform: scaleX()` or `translateX(cqw)`; playhead updates write DOM through `store.subscribe` without React per-frame rendering; word hover transitions are disabled while scrolling; Canvas caches the palette and draws the waveform in one path; hover translate only on `(hover: hover) and (pointer: fine)`; focus rings are not transitioned.
+- **Drag**: the continuous timeline keeps 1:1 native pointer + rAF (snapped nodes/gap delete/inline resize) without springs; the inspector word-order list uses dnd-kit.
+- **`pick-ui-library`**: the user explicitly asked to adopt the full four-step stack, replacing the round-1 conclusion of not introducing React libraries; the continuous timeline engine stays native (“good enough and maintainable”) while the UI around it uses React and the libraries above.
 
 ### 4. Impeccable
 
-- 判定模式为 **Operate**：熟悉结构、克制配色、稳定密度；不引入展示字体、不用 mono 当“技术感”装饰（只服务时间码/测量数据）。
-- `craft-floor.md`：对比度、偏移软阴影、间距节奏、真实状态、浏览器表面（选区、滚动条、焦点环、`tabular-nums`）按令牌处理。
-- 拒绝清单：无渐变文字、无装饰玻璃、无零偏移光晕、无单侧色条、无 Unicode/emoji 图标、无 `scale(0)`、无系统展示字体、无每节淡入。
-- `onboard.md`：空状态按五要素重写，包含“载入示例”和“查看快捷键与操作说明”。
-- `adapt.md`：390/320 页面无横向溢出；触控 44px 目标；`viewport-fit=cover`；保留页面缩放。
-- `critique-rubric.md`：键盘可达、焦点不被遮挡、撤销/预览保护、状态可见、出错有恢复路径；axe-core 审计固化为 `tests/accessibility.spec.js`。
-- 新写 `DESIGN.md` 作为持久设计契约，并在 `AGENTS.md` / `CLAUDE.md` 中要求改界面前先读。
+- Mode classified as **Operate**: familiar structure, restrained palette, stable density; no display fonts, no mono as “technical” decoration (only timecodes/measurements).
+- `craft-floor.md`: contrast, offset soft shadows, spacing rhythm, real states, browser surfaces (selection, scrollbars, focus ring, `tabular-nums`) handled through tokens.
+- Rejection list: no gradient text, decorative glass, zero-offset glow, single-side color bar, Unicode/emoji icons, `scale(0)`, system display fonts or per-section fade-in.
+- `onboard.md`: empty state rewritten around the five elements, including “Load demo” and “View keyboard shortcuts & help”.
+- `adapt.md`: no horizontal overflow at 390/320; 44px touch targets; `viewport-fit=cover`; preserve page zoom.
+- `critique-rubric.md`: keyboard reachable, focus never obscured, undo/preview protection, visible states, recovery paths on errors; axe-core audits are codified in `tests/accessibility.spec.js`.
+- `DESIGN.md` was written as the persistent design contract and `AGENTS.md` / `CLAUDE.md` require reading it before UI changes.
 
-## 四、四步工具栈落地明细
+## 4. Four-step tool stack details
 
-### 第一步 · 审美与动效 skill 包
+### Step 1 · Aesthetic and motion skill packs
 
-UI UX Pro Max、Taste Skill、Emil Kowalski Skills、Impeccable 的阅读与落地见上。配色按额外要求执行两阶段：纯灰度校验（`[data-theme="mono"]` + Penpot Mono 页面 + `design/screens/desktop-mono.png`），然后在同一中性基底上用少量强调色定稿（`:root` + Penpot 定稿页面 + `desktop-color.png`）。第三轮确认“黑白为主色”是最终形态：页面本体不再使用石油青/绿色。
+See above for reading and applying UI UX Pro Max, Taste Skill, Emil Kowalski Skills and Impeccable. Color runs in two stages: grayscale validation (`[data-theme="mono"]` + Penpot Mono page + `design/screens/desktop-mono.png`), then the Signal Desk final pass (`:root` neutral charcoal + single cobalt + low-saturation status colors + Penpot final page + `desktop-color.png`). Round 5 rolled back over-coloring and re-converged palette, spacing, icons, charts, fonts and copy with the four-step `de-ai-ui` workflow from [chris-skills](https://github.com/tinydesign-wq/chris-skills).
 
-### 第二步 · 高命中率主力底座
+### Step 2 · High-fit primary foundation
 
-| 工具 | 落地方式 |
+| Tool | How it is used |
 | --- | --- |
-| **Penpot** | 当前环境没有 Penpot 服务/账号与 Docker，因此使用 **Penpot 官方 `@penpot/library`** 以代码生成真正可导入 Penpot 的 `.penpot` 文件（3 个页面、13 个画板、设计令牌库与颜色资产）：`design/penpot/lyricflow-prototype.penpot`，另导出 DTCG 令牌 `lyricflow.tokens.json`；生成脚本 `design/penpot/build.mjs`（`npm run design:penpot`）。已在本地校验压缩包结构（3 页、12 个原型画板 + 1 个令牌画板、令牌集），未在实时 Penpot 实例中人工打开检查，使用时按 `design/penpot/README.md` 导入即可。 |
-| **shadcn/ui** | 采用 shadcn 的“源码拷进项目”方式：`src/components/ui/` 下 13 个组件沿用 `cva` + `cn()` + `data-slot` 约定并按设计令牌改写；`components.json` 记录别名、样式与 Tailwind v4 CSS 入口；`src/lib/utils.ts` 提供 `cn`。 |
-| **Tailwind CSS v4** | `@tailwindcss/vite`；`src/styles/app.css` 通过 `@import "tailwindcss"` 与 `@theme inline` 把语义令牌映射为工具类；工具类与少量组件 CSS（`.modal`、`.lf-slider-*`、`.hud-word-active` 等）共存。 |
-| **Radix UI** | 通过 shadcn 风格组件间接使用：Dialog、AlertDialog、Tooltip、Slider、RadioGroup、Checkbox、Tabs、Toggle、Label、Separator、Slot。 |
-| **Lucide** | `lucide-react` 替换上一轮手抄 SVG 路径；所有界面图标统一来自 Lucide（`aria-hidden`），许可仍见 `NOTICE.md`。 |
+| **Penpot** | No Penpot service/account or Docker was available, so the official **`@penpot/library`** generates a genuinely importable `.penpot` file in code (3 pages, 13 boards, token library and color assets): `design/penpot/lyricmora-prototype.penpot`, plus DTCG tokens `lyricmora.tokens.json`; the build script is `design/penpot/build.mjs` (`npm run design:penpot`). The archive structure was checked locally (3 pages, 12 prototype boards + 1 token board, token sets) but not opened manually in a live Penpot instance; follow `design/penpot/README.md` to import. |
+| **shadcn/ui** | Uses shadcn's “copy source into the project” approach: 13 components in `src/components/ui/` follow `cva` + `cn()` + `data-slot` and are adapted to tokens; `components.json` records aliases, style and the Tailwind v4 CSS entry; `src/lib/utils.ts` provides `cn`. |
+| **Tailwind CSS v4** | `@tailwindcss/vite`; `src/styles/app.css` imports `tailwindcss` and maps semantic tokens to utilities with `@theme inline`; utilities coexist with a small amount of component CSS (`.modal`, `.lf-slider-*`, `.hud-word-active`, etc.). |
+| **Radix UI** | Used through the shadcn-style components: Dialog, AlertDialog, Tooltip, Slider, RadioGroup, Checkbox, Tabs, Toggle, Label, Separator, Slot. |
+| **Lucide** | `lucide-react` replaced hand-copied SVG paths; all UI icons come from Lucide (`aria-hidden`), license in `NOTICE.md`. |
 
-### 第三步 · 微交互与高频控件
+### Step 3 · Micro-interactions and high-frequency controls
 
-| 工具 | 落地方式 |
+| Tool | How it is used |
 | --- | --- |
-| **Motion** | 检查器进出（`motion.aside`）、HUD 三行切换（`AnimatePresence mode="popLayout"`）、导出菜单（`motion.div` + origin）、空状态 BlurFade、NumberTicker 数值弹簧；全部遵循 `useReducedMotion()`。 |
-| **Magic UI** | 拷入并改编三个组件到 `src/components/magicui/`：`NumberTicker`（顶栏行/字计数与修正统计，改为 React 状态驱动且在 reduced-motion 下直接显示终值）、`BlurFade`（空状态入场，减弱动效时只有透明度）、`BorderBeam`（空状态卡片细流光，减弱动效时不渲染）。未引入 Meteors、渐变文字、光效卡片等营销特效——与 Operate 工具和 Taste/Impeccable 的克制原则冲突。 |
-| **Floating UI** | `ExportMenu` 使用 `useFloating` + `offset(8)` + `flip` + `shift({padding:8})` + `size`（限制 `maxHeight/maxWidth` 适配小视口）；键盘菜单导航（↑/↓/Home/End/Esc/Tab）、外部点击/滚动/缩放关闭。 |
-| **Sonner** | 全局 `AppToaster` 替代自研 Toast；自定义图标、令牌化样式、`visibleToasts=1`；弹窗/清空确认打开时从右下角移到右上角。 |
-| **dnd-kit** | `SortableWordOrder`（`DndContext` + `SortableContext` + `PointerSensor`/`KeyboardSensor` + `sortableKeyboardCoordinates`）用于检查器“字序”列表：拖拽或键盘（Space 拿起、方向键移动、Space 放下）重排字序，时间槽依次重排并记入手动校准/撤销栈。 |
-| **Recharts** | `CorrectionShiftChart` 在修正预览的「位移分布」标签页绘制逐行最大起点位移柱状图：300ms 参考线、超过 300ms 的柱为琥珀色、自定义 Tooltip、`isAnimationActive` 遵循 reduced-motion；图表对读屏隐藏并提供 `sr-only` 数据列表。 |
+| **Motion** | Inspector enter/exit (`motion.aside`), HUD line switching (`AnimatePresence mode="popLayout"`), export menu (`motion.div` + origin), empty-state BlurFade, NumberTicker spring; all respect `useReducedMotion()`. |
+| **Magic UI** | Three components copied and adapted into `src/components/magicui/`: `NumberTicker` (top-bar line/word counts and correction stats, React-state driven and final value under reduced motion), `BlurFade` (empty-state entrance, opacity only under reduced motion), `BorderBeam` (subtle empty-state card beam, not rendered under reduced motion). No Meteors, gradient text or glow cards — conflicting with Operate tools and Taste/Impeccable restraint. |
+| **Floating UI** | `ExportMenu` uses `useFloating` + `offset(8)` + `flip` + `shift({padding:8})` + `size` (clamping `maxHeight/maxWidth` for small viewports); keyboard menu navigation (↑/↓/Home/End/Esc/Tab), closes on outside click/scroll/resize. |
+| **Sonner** | Global `AppToaster` replaces the custom toast; custom icons, tokenized styles, `visibleToasts=1`; moves from bottom-right to top-right while dialogs/clear confirm are open. |
+| **dnd-kit** | `SortableWordOrder` (`DndContext` + `SortableContext` + `PointerSensor`/`KeyboardSensor` + `sortableKeyboardCoordinates`) powers the inspector word-order list: drag or keyboard (Space to pick up, arrows to move, Space to drop) reorders words, reassigns timing slots and records manual calibration/undo entries. |
+| **Recharts** | `CorrectionShiftChart` draws the per-line max start shift bar chart in the “Shift distribution” tab of the correction preview: 300ms reference line, regular bars cobalt, repeat rows neutral gray, >300ms bars low-saturation amber; thin bars `maxBarSize=20`, 4px top radius, faint grid and cobalt 14% hover fill, custom tooltip, `isAnimationActive` respecting reduced motion; chart hidden from screen readers with an `sr-only` data list. |
 
-### 第四步 · 预览与自动验收
+### Step 4 · Preview and automated acceptance
 
-- **Storybook 11**（`@storybook/react-vite`）：`.storybook/main.ts`、`.storybook/preview.tsx`；全局 `Theme` 工具栏在 Color（黑白主色 + 强调色）/ Mono（纯灰度）切换；stories 覆盖 Foundations（灰度 → 黑白主色 + 强调色对照）、LyricsHud（播放中 / 开头 / 末尾 / 日文罗马音，可调 playhead）、EmptyState、Controls（按钮/切换/Tooltip/导出菜单）、SortableWordOrder（可交互重排）、CorrectionShiftChart（普通与仅重复句）、PreviewDialog（修正预览）。`npm run build-storybook` 已通过。
-- **Playwright 1.66 + axe-core**：`tests/smoke.spec.js`、`tests/accessibility.spec.js`、`tests/build.spec.js`；`npm run test:ui` 先执行单文件构建再运行全部测试（详见下方验收）。
+- **Storybook 11** (`@storybook/react-vite`): `.storybook/main.ts`, `.storybook/preview.tsx`; global `Theme` toolbar switches between Color (neutral + cobalt) and Mono (grayscale); stories cover Foundations (grayscale → neutral + cobalt), LyricsHud (playing / start / end / Japanese romaji, adjustable playhead), EmptyState, Controls (buttons/toggles/tooltips/export menu), SortableWordOrder (interactive reorder), CorrectionShiftChart (normal and repeat-only), PreviewDialog (correction preview). `npm run build-storybook` passes.
+- **Playwright 1.66 + axe-core**: `tests/smoke.spec.js`, `tests/accessibility.spec.js`, `tests/build.spec.js`; `npm run test:ui` runs the single-file build first and then all tests (see acceptance below).
 
-### 三行歌词预览（HUD）与不遮挡
+### Three-line lyric preview (HUD) and non-overlap
 
-- 将原 `js/timeline.js` 内部的 HUD 渲染移除，改为 `src/components/LyricsHud.tsx` 的 React 组件，并放在 `#stage` 的工具栏与时间轴之间，成为**普通流式区域**。
-- 固定三行：上一行 / 当前行 / 下一行（`data-slot="hud-prev|hud-current|hud-next"`，容器 `data-line-count="3"`）；当前行逐字用 `--p` + `background-clip: text` 点亮，支持罗马音 ruby；页脚含行标签、`scaleX` 进度与百分比。
-- 高度固定：桌面 126px（28+40+28 三行 + 28 页脚 + 2 边框），移动 114px（24+36+24+28+2）；上一行/下一行单行省略；首行前把第一行作为当前行显示（上一行留空），最后一行后下一行留空。
-- 隐藏时从 DOM 移除，时间轴直接顶到工具栏下方；打开检查器时舞台宽度收缩、HUD 随流式布局自适应，不与检查器重叠。
-- Playwright 在桌面、检查器打开、移动端三种状态用 `getBoundingClientRect` 断言 HUD 与工具栏/时间轴/检查器/播放器/顶栏不重叠，并断言三行文本在切行后正确。
+- HUD rendering was removed from `js/timeline.js` and rebuilt as the React component `src/components/LyricsHud.tsx` placed between the toolbar and timeline in `#stage` as a **normal flow region**.
+- Fixed three lines: previous / current / next (`data-slot="hud-prev|hud-current|hud-next"`, container `data-line-count="3"`); the current line lights up per word with `--p` + `background-clip: text`, supports romaji ruby; the footer holds the line label, `scaleX` progress and percentage.
+- Fixed heights: desktop 126px (28+40+28 + 28 footer + 2 border), mobile 114px (24+36+24+28+2); previous/next lines are single-line ellipsis; before the first line the first line is shown as current with an empty previous slot, and after the last line the next slot is empty.
+- When hidden it is removed from the DOM and the timeline moves directly under the toolbar; the inspector is an overlay drawer on the right of the timeline, opening/closing does not change HUD or stage geometry (no shift) and never overlaps the HUD.
+- Playwright uses `getBoundingClientRect` on desktop, inspector-open and mobile states to assert the HUD does not overlap toolbar/timeline/inspector/player/top bar, that opening the inspector does not change main page geometry, and that the three-line text is correct after switching lines.
 
-## 五、有意克制或不采用的部分
+## 5. Deliberate restraint or non-adoption
 
-- **Magic UI 的炫技组件**（Meteors、Aurora、渐变文字、光效卡片等）未使用：与 Operate 工具、Taste 的反模板规则和 Impeccable 的 craft floor 冲突；只采用不破坏层级与可读性的 NumberTicker / BlurFade / BorderBeam。
-- **Penpot 实时编辑**：无法在当前环境运行 Penpot 服务；交付的是官方库生成的可导入原型与令牌，并如实记录未在实时实例中打开检查。
-- **Storybook 不测试完整应用控制器**：组件 stories 以纯展示或可交互局部状态为主；完整工作流仍由 Playwright 在真实页面验收。
-- **连续时间轴拖拽保持原生**：`js/timeline.js` 的磁吸、幽灵空白、行内编辑、超短字等复杂手势不适合套 React 拖拽库；dnd-kit 用于检查器字序列表而非替代时间轴。
-- **高频播放头/画布不进 React 重渲染**：播放 tick 调用 `timeline.updatePlayhead()`/`drawSpectrum()` 原生方法；HUD 仅在当前行切换时重渲染，逐字进度/进度条百分比与播放器时间码/进度条/ARIA 值通过 `store.subscribe` 直接写 DOM，整棵树不再逐帧渲染。横向滚动期间 `#timeline.is-scrolling` 关闭字块 hover 过渡，Canvas 使用缓存的 CSS 令牌调色板并以单条填充路径绘制波形。
-- **首版结论已被取代**：第一轮记录的“不迁移 React/Tailwind/shadcn/Penpot/Storybook、不引入 Motion/Floating UI/Sonner/dnd-kit/Recharts”是当时基于原约束的取舍；用户明确要求四步全部采用后已按本文件落地。
+- **Showy Magic UI components** (Meteors, Aurora, gradient text, glow cards, etc.) are not used: they conflict with Operate tools, Taste's anti-template rules and Impeccable's craft floor; only NumberTicker / BlurFade / BorderBeam that preserve hierarchy and readability are used.
+- **Live Penpot editing**: no Penpot service could run in this environment; the deliverable is an official-library-generated importable prototype and tokens, and it is recorded honestly that it was not opened in a live instance.
+- **Storybook does not test the full app controller**: component stories focus on presentational or interactive local state; full workflows are verified by Playwright on the real page.
+- **Continuous timeline drag stays native**: `js/timeline.js` snapping, ghost gaps, inline editing and micro-word gestures are too specific for a React drag library; dnd-kit is used for the inspector word-order list, not to replace the timeline.
+- **High-frequency playhead/canvas stay out of React re-renders**: playback ticks call native `timeline.updatePlayhead()`; the HUD only re-renders when the current line changes, while per-word progress/progress percentages and player timecode/progress/ARIA values write DOM directly via `store.subscribe`. While horizontally scrolling `#timeline.is-scrolling` disables word hover transitions; Canvas uses a cached CSS-token palette and draws the waveform in a single fill path.
+- **Round-1 conclusions were superseded**: the round-1 notes of “do not migrate to React/Tailwind/shadcn/Penpot/Storybook, do not introduce Motion/Floating UI/Sonner/dnd-kit/Recharts” were trade-offs under the constraints at that time; after the user explicitly requested the full four-step stack, it was implemented as recorded here.
 
-## 六、验收
+## 6. Acceptance
 
-- `npm run typecheck`、`npm run check:js`、`npm run build`（单文件 `dist/index.html`）通过。
-- `npm run build-storybook` 通过（Storybook 11 静态构建）。
-- `npm run design:penpot` 生成 `lyricflow-prototype.penpot`（3 页 / 12 原型画板 + 令牌画板）与 `lyricflow.tokens.json`。
-- `npm run test:ui`：21 项 Playwright 测试通过（18 项界面/交互 + 2 项 axe-core 审计 + 1 项 `file://` 单文件构建验收）；axe 覆盖 empty / demo / inspector / sortable / help / correction / preview（含图表）/ mobile-empty / mobile-demo，零违规。第三轮新增宽屏工具栏按钮不溢出/不重叠与播放时 DOM 实时更新两项回归测试。
-- `file://dist/index.html` 直接打开验证通过（背景色 `rgb(11, 11, 12)`、示例 40 字、三行 HUD 可见、无外部请求）。
-- 设计截图：`design/screens/desktop-mono.png`（纯灰度校验）与 `design/screens/desktop-color.png`（黑白主色 + 强调色定稿）。
+- `npm run typecheck`, `npm run check:js`, `npm run build` (single-file `dist/index.html`) pass.
+- `npm run build-storybook` passes (Storybook 11 static build).
+- `npm run design:penpot` generates `lyricmora-prototype.penpot` (3 pages / 12 prototype boards + token board) and `lyricmora.tokens.json`.
+- `npm run test:ui`: 28 Playwright tests pass (UI/interaction + 2 axe-core audits + 1 `file://` single-file build check); axe covers empty / demo / inspector / sortable / help / correction / preview (with chart) / mobile-empty / mobile-demo with zero violations. Round 3 added wide-toolbar button containment and live playback DOM update regressions; round 4 added right-aligned top bar, pointer focus not swallowing shortcuts, and inspector overlay not changing page geometry; round 6 added English UI switching / default and simplified the removed-feature assertions.
+- Opening `file://dist/index.html` directly passes (background `rgb(11, 11, 12)`, 40-word demo, three-line HUD visible, no external requests).
+- Design screenshots: `design/screens/desktop-mono.png` (grayscale validation) and `design/screens/desktop-color.png` (neutral charcoal + cobalt final).
 
-### 第三轮补充（配色 / 按钮 / 性能）
+### Round 3 addendum (palette / buttons / performance)
 
-- 配色：`tokens.css`、Penpot `COLOR`、Storybook Foundations、`index.html` favicon/theme-color 同步为中性黑白灰主色 + 纸白主强调 + 琥珀/珊瑚红/钢蓝状态强调，移除所有绿色/青色；`[data-theme="mono"]` 保留为纯灰度校验。
-- 工具栏：`btn-romaji` 不再使用固定 28px 的 `icon-sm`，改为自适应宽度；工具栏文字标签断点调整到 `min-[1520px]`、提示语到 `min-[1760px]`，宽屏下“罗马音”文字完整显示且不与相邻按钮重叠、不把工具栏挤出视口。
-- 滚动性能：`js/timeline.js` 调色板按 `data-theme` 缓存、波形改为单路径填充；`LyricsHud` / `Player` 不再逐帧 React 重渲染；`#timeline.is-scrolling` 期间禁用 hover 过渡。
+- Palette: `tokens.css`, Penpot `COLOR`, Storybook Foundations and `index.html` favicon/theme-color were synced to a neutral monochrome base + paper-white accent + amber/coral red/steel-blue status accents with all green/cyan removed; `[data-theme="mono"]` remained the grayscale validation theme.
+- Toolbar: `btn-romaji` stopped using the fixed 28px `icon-sm` and became auto-width; toolbar text breakpoints adjusted to `min-[1520px]` and the hint to `min-[1760px]` so the wide-screen romaji label stays complete, does not overlap neighbors and does not push the toolbar out of the viewport. (Round 6 lowered these breakpoints again: labels at `min-[900px]`, zoom caption at `min-[1080px]`, zoom controls from `md`.)
+- Scroll performance: `js/timeline.js` caches the palette by `data-theme` and fills the waveform in one path; `LyricsHud` / `Player` no longer re-render per frame; hover transitions are disabled during `#timeline.is-scrolling`.
+
+### Round 5 addendum (rollback and chris-skills / de-ai-ui re-optimization)
+
+**Source**: [`tinydesign-wq/chris-skills`](https://github.com/tinydesign-wq/chris-skills) → `SKILL.md` (de-AI UI optimization workflow) with `references/design-tokens.md`, `icons-and-charts.md`, `copy-purification.md`. Per the skill, an audit checklist came first, then a one-pass refactor in four steps: 01 unified spacing → 02 visual de-noising → 03 icons and charts → 04 typography and copy, followed by self-check.
+
+**AI-flavor audit (before refactor)**
+
+1. **Palette swinging between extremes**: paper-white accent felt too plain; the temporary deep-blue multi-accent version brought colored control clusters, colored gradients and multiple competing accents, violating “neutral base + one accent ≤5% area”.
+2. **Heavy borders**: toolbar clusters, HUD, empty-state card and inputs relied heavily on 1px borders, creating a “border cage” instead of hierarchy from neutral surface steps and spacing.
+3. **Inconsistent spacing**: non-8px rhythm like `sm:px-3.5`, `sm:p-7`, `py-3.5`, `gap-2.5 / 3.5` mixed together with misaligned edges.
+4. **Icon stroke and color disorder**: Lucide default 2px mixed with 2.2px brand paths, lacking the discipline of “neutral gray by default, accent only when active”.
+5. **Rough charts**: bar radius only 3px, no max bar width, heavy grid lines, unclear hierarchy between regular/repeat/over-threshold bars.
+6. **Fonts and numbers**: font stack started with system default `Segoe UI`, lacking modern sans-serif priorities; some statistic numbers lacked tabular figures.
+7. **Weak accent discipline**: accent and semantic usage areas lacked explicit limits, easily sliding back into multicolor competition.
+
+**Four-step implementation**
+
+- **01 Unified spacing and grid**: tightened spacing to the 8px base — top bar `px-4`; toolbar `px-2 sm:px-4`, `gap-1 sm:gap-2`; empty-state card `p-5 sm:p-6`, format pills `px-3 py-1`; inspector sections `px-4 py-4`, fields `mb-2`; player `gap-2 sm:gap-3`, `px-3 sm:px-4`; chart card `p-4`; radius ladder 6/8/12, cards ≤12px.
+- **02 Visual de-noising and single accent**: surfaces returned to a color-cast-free neutral charcoal ramp (`#0b0b0c` / `#111112` / `#0e0e0f` / `#171719` / `#222225`), structure lines became neutral white 7% / 12% / 20%; the only accent cobalt `#5b8cff` is used for primary buttons, active/selected, focus rings, progress bars, current lyric and brand mark (≤5% area); status colors desaturated to amber `#d4a15f`, dusty rose `#d9828c`, sage `#7fb8a3`; colored control clusters, colored chrome gradients and colored card borders removed; timeline words, waveform and grid return to neutral gray with cobalt only on selection/playing row/bar lines and beat accents; sung HUD words light up cobalt via `--p` clipping.
+- **03 Icons and charts**: global `.lucide { stroke-width: 1.5 }`; icons follow neutral text color by default and accent only when active, 0 emoji; `CorrectionShiftChart` refined to `maxBarSize=20`, 4px top radius, very faint grid (60% opacity), cobalt 14% hover fill, regular bars cobalt, repeat rows neutral gray, >300ms low-saturation amber, tooltip numbers `tabular-nums`.
+- **04 Typography and copy**: local sans stack upgraded to `Inter / Plus Jakarta Sans / Geist / MiSans / HarmonyOS Sans SC / PingFang SC / Noto Sans SC / Segoe UI / Microsoft YaHei` fallback chain (no remote fonts), mono stack gains `JetBrains Mono / Geist Mono`; `.font-mono` and all time, count, ratio and table numbers enable `font-variant-numeric: tabular-nums lining-nums`; full copy scan: no decorative emoji, no exclamation marks, no AI marketing clichés, keeping concise factual business copy.
+
+**Synced assets**: `src/styles/tokens.css`, `src/styles/app.css`, `src/styles/timeline.css`, `js/timeline.js`, `src/components/Topbar.tsx`, `TimelineToolbar.tsx`, `EmptyState.tsx`, `Inspector.tsx`, `Player.tsx`, `CorrectionShiftChart.tsx`, `src/stories/Foundations.stories.tsx`, `design/penpot/build.mjs` and regenerated `.penpot` / `lyricmora.tokens.json`, `index.html` favicon, `design/screens/*.png` / `preview.png`, plus `DESIGN.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `design/penpot/README.md` and `CHANGELOG.md`.
+
+### Round 6 addendum (bilingual UI, English-primary docs, feature cleanup)
+
+- **Bilingual UI**: `src/lib/i18n.ts` holds the English source keys plus the `zh` dictionary; `useT()` subscribes to `state.locale`; the controller uses `tr()`; legacy JS modules use the `window.LyricMoraI18n` bridge (`tr()`), and the desktop main process receives `desktop:locale` through the preload bridge. First launch follows the browser language; the top-bar language button switches at runtime and persists in `localStorage`.
+- **English-primary documentation**: README.md, CONTRIBUTING/SECURITY/SUPPORT/CODE_OF_CONDUCT, DESIGN.md, AGENTS.md, CLAUDE.md, docs/*, desktop/README.md, design/penpot/README.md, issue/PR templates, RELEASE_NOTES.md and CHANGELOG are English; `README.zh-CN.md` is the additional Chinese README and keeps proper nouns such as `Design`, `Architecture`, `HQ Align`, `UI Skills`, `Release`, `Contributing`, `Changelog`, `Preview`, `Anchor`, `Inspector`, `Ghost Gap`, `Romaji` and `MAE` in English.
+- **Feature cleanup**: removed the browser quick aligner (`js/align.js`) and correction-engine/strength selectors; smart correction is local high accuracy only and the dialog reports connection status with a re-check button. Removed the spectrum background feature and all its rendering/state. Removed the big-playhead toggle; the playhead is always on.
+- **Responsive labels**: toolbar button text shows from 900px instead of 1520px; zoom controls show from 768px; top-bar Audio/Lyrics text shows from 640px.
+- **README badges**: short README with a centered header (icon, title, language switch below the title, tagline, screenshot); information-only badges stay small flat-square in standard shields colors (gray label + conventional color), while the two clickable download buttons are for-the-badge in same-hue two-tone pairs (Windows blue, offline web violet); trim the release notes to highlight only changes not repeated from the README.

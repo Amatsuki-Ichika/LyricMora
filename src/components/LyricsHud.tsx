@@ -4,6 +4,7 @@ import { getState, subscribe, useApp } from "@/store";
 import { getLegacy } from "@/legacy/legacy";
 import type { Line, Project, Word } from "@/lib/types";
 import { clamp, lineStart, lineText, needsLyricSpace } from "@/lib/format";
+import { useT } from "@/lib/useT";
 
 interface HuidLine {
   line: Line;
@@ -86,6 +87,7 @@ export interface LyricsHudViewProps {
  */
 export function LyricsHudView({ project, playhead, romaji = false, sectionRef }: LyricsHudViewProps) {
   const reduce = useReducedMotion();
+  const t = useT();
   const lines = useMemo(() => prepareLines(project), [project]);
 
   if (!lines.length) return null;
@@ -103,7 +105,9 @@ export function LyricsHudView({ project, playhead, romaji = false, sectionRef }:
   const s = lineStart(curLine);
   const e = Math.max(s, ...curLine.words.map((w) => w.end));
   const pct = e > s ? clamp((playhead - s) / (e - s), 0, 1) : playhead >= s ? 1 : 0;
-  const label = "第 " + (activeIndex + 1) + " 行" + (curLine.part ? " · " + curLine.part : "");
+  const label = curLine.part
+    ? t("Line {n} · {part}", { n: activeIndex + 1, part: curLine.part })
+    : t("Line {n}", { n: activeIndex + 1 });
 
   const jr = getLegacy().JapaneseRomaji;
 
@@ -191,7 +195,7 @@ export function LyricsHudView({ project, playhead, romaji = false, sectionRef }:
       ref={sectionRef}
       id="lyrics-hud"
       role="region"
-      aria-label="歌词预览（三行）"
+      aria-label={t("Three-line lyric preview")}
       data-line-count="3"
       className="relative mx-2 mt-2 flex w-[calc(100%-1rem)] flex-none flex-col self-center overflow-hidden rounded-lg border border-border-strong bg-panel [box-shadow:var(--shadow-float)] sm:mx-3 sm:w-[calc(100%-1.5rem)] sm:max-w-[980px]"
     >

@@ -1,25 +1,29 @@
-## 变更摘要
+## Summary
 
-<!-- 简要说明这个 PR 做了什么以及为什么。关联 Issue：Fixes # -->
+<!-- Briefly describe what this PR does and why. Related issue: Fixes # -->
 
-## 变更类型
+## Change type
 
-- [ ] 新功能（feat）
-- [ ] 缺陷修复（fix）
-- [ ] 文档（docs）
-- [ ] 视觉/样式（style）
-- [ ] 重构（refactor）
-- [ ] 测试（test）
-- [ ] 其他（chore）
+- [ ] Feature (`feat`)
+- [ ] Bug fix (`fix`)
+- [ ] Documentation (`docs`)
+- [ ] Visual/style (`style`)
+- [ ] Refactor (`refactor`)
+- [ ] Tests (`test`)
+- [ ] Other (`chore`)
 
-## 验证
+## Verification
 
-- [ ] `node --check js/*.js` 通过
-- [ ] 涉及后端时 `py_compile` 通过
-- [ ] 已在真实浏览器验证桌面与窄屏布局、交互，控制台无报错
-- [ ] 涉及对齐引擎时已重跑回归并确认锚点与确定性不变（附指标）
-- [ ] 已同步更新相关文档与 `CHANGELOG.md`
+- [ ] `npm run typecheck` and `npm run check:js` pass
+- [ ] `npm run build` passes and `dist/index.html` opens via `file://`
+- [ ] `py_compile` passes when the backend is touched
+- [ ] Verified desktop and narrow layouts/interactions in a real browser with no console errors
+- [ ] Ran `npm run test:ui` (or explain below why not)
+- [ ] Reran alignment regressions when the engine changed and confirmed anchors/determinism (include metrics)
+- [ ] New dependencies are compatible with `AGPL-3.0-or-later` and `NOTICE.md` is updated when needed
+- [ ] No audio, copyrighted lyrics or model weights committed
+- [ ] Related documentation, `CHANGELOG.md` and (for user-facing changes) `RELEASE_NOTES.md` updated
 
-## 截图 / 补充说明
+## Screenshots / notes
 
-<!-- 界面改动请附前后对比截图。 -->
+<!-- Include before/after screenshots for UI changes. -->

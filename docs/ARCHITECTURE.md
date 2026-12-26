@@ -1,16 +1,16 @@
-# 前端架构与数据模型
+# Frontend Architecture and Data Model
 
-本文档描述 LyricFlow 前端（React 界面 + 旧连续时间轴引擎）的模块边界、核心数据结构与关键交互。高精度对齐部分见 [`HQ_ALIGN.md`](HQ_ALIGN.md)，设计契约见 [`DESIGN.md`](../DESIGN.md)，工具栈落地记录见 [`UI_SKILLS.md`](UI_SKILLS.md)。
+This document describes the module boundaries, core data structures and key interactions of the LyricMora frontend (React UI + legacy continuous timeline engine). For alignment internals see [`HQ_ALIGN.md`](HQ_ALIGN.md), for the design contract see [`DESIGN.md`](../DESIGN.md), and for the tooling record see [`UI_SKILLS.md`](UI_SKILLS.md).
 
-## 1. 运行与构建方式
+## 1. Running and building
 
-- 开发：`npm run dev`（Vite 开发服务器，`127.0.0.1:8791`），入口 `index.html` → `/src/main.tsx` → `src/App.tsx`。
-- 构建：`npm run build`（`vite build --mode singlefile`）使用 `vite-plugin-singlefile` 把全部 JS/CSS 内联进 **`dist/index.html`**，因此构建产物可直接以 `file://` 打开，不依赖 CDN、网络或服务器。
-- 普通多文件静态构建：`npm run build:web`（备用部署方式）。
-- `tools/hq-align/server.py` 在存在 `dist/index.html` 时把静态目录指向 `dist/`，否则退回仓库根目录；因此 `启动高精度修正.bat` 启动本地服务后打开的是构建产物，也可以通过 `http://127.0.0.1:8765/` 访问。
-- 旧引擎模块（`js/formats.js`、`romaji.js`、`beat.js`、`align.js`、`audio.js`、`timeline.js`）保持 IIFE + `window.*` 风格，由 `src/legacy/legacy.ts` 以副作用导入并随 Vite 打包；`getLegacy()` 返回带类型的全局引用。`js/` 中不再包含界面控制器（原 `app.js` / `ui.js` 已移除）。
+- Dev: `npm run dev` (Vite dev server, `127.0.0.1:8791`), entry `index.html` → `/src/main.tsx` → `src/App.tsx`.
+- Build: `npm run build` (`vite build --mode singlefile`) uses `vite-plugin-singlefile` to inline all JS/CSS into **`dist/index.html`**, so the artifact opens directly from `file://` without a CDN, network or server.
+- Regular multi-file static build: `npm run build:web` (fallback deployment).
+- `tools/hq-align/server.py` mounts the static frontend only when the explicit `dist/index.html` exists (it never falls back to a parent directory); in the browser fallback `启动高精度修正.bat` opens the built artifact, and `http://127.0.0.1:8765/` also works when `dist/index.html` exists.
+- Legacy engine modules (`js/formats.js`, `romaji.js`, `beat.js`, `audio.js`, `timeline.js`) keep the IIFE + `window.*` style and are imported for side effects by `src/legacy/legacy.ts`, then bundled by Vite; `getLegacy()` returns typed globals. `js/` no longer contains a UI controller (old `app.js` / `ui.js` removed) or a browser quick aligner (old `align.js` removed).
 
-## 2. 内部数据模型
+## 2. Internal data model
 
 ```js
 project = {
@@ -19,16 +19,16 @@ project = {
   lines: [
     {
       id: string,
-      part: string,              // 段落标签，如主歌 / Chorus
+      part: string,              // section label, e.g. Verse / Chorus
       words: [
         {
           id: string,
           text: string,
-          start: number,          // 秒
-          end: number,            // 秒
-          conf?: number,          // 修正置信度 0..1
-          locked?: boolean,       // 智能修正锚点（锁定）
-          manual?: boolean        // 手动手动校准锚点
+          start: number,          // seconds
+          end: number,            // seconds
+          conf?: number,          // correction confidence 0..1
+          locked?: boolean,       // smart-correction anchor (locked)
+          manual?: boolean        // manual calibration anchor
         }
       ]
     }
@@ -36,113 +36,129 @@ project = {
 }
 ```
 
-- 时间是浮点秒；内部最小字时长约 `0.02s`（时间轴拖拽）/ `0.008s` 去重节拍器点击。
-- 行与行之间没有隐式间隔：上一行末字的 `end` 可以小于下一行首字的 `start`，这段差即“幽灵空白时间”；时间轴仍是一条连续轴。
-- “保留字”（punctuation）按原输入相对偏移处理，不参与声学对齐主体。
-- TypeScript 类型定义位于 `src/lib/types.ts`；`sanitizeProject()`（`src/lib/format.ts`）负责载入/撤销时的字段清洗。
+- Time is floating-point seconds; the internal minimum word duration is about `0.02s` (timeline drag) / `0.008s` for deduplicating metronome clicks.
+- Lines have no implicit gap: the previous line's last word `end` can be earlier than the next line's first word `start`; that difference is a “ghost gap” while the timeline stays continuous.
+- “Preserved characters” (punctuation) keep their relative offsets from the input and do not participate in acoustic alignment.
+- TypeScript types live in `src/lib/types.ts`; `sanitizeProject()` (`src/lib/format.ts`) cleans fields on load/undo.
 
-## 3. 状态管理与模块职责
+## 3. State management and module responsibilities
 
-### 3.1 状态容器（`src/store.ts`）
+### 3.1 Store (`src/store.ts`)
 
-- 极简外部 store：模块级 `state: AppState`、`getState()`、`setState(patch)`、`bumpProject()`、`resetStore()`、`useApp(selector)`（基于 React `useSyncExternalStore`）。
-- Selector 必须返回稳定引用（原始值或某个 state 字段），避免每次生成新数组/对象导致无意义重渲染。
-- **高频播放头**：`tick()` 每帧只更新 `playhead`、`playing` 等字段；订阅 `playhead` 的只有 `LyricsHud` 和 `Player`，`TimelineStage`/`Topbar`/`Toolbar` 不随播放逐帧重渲染。画布、字块位置仍由 `js/timeline.js` 原生方法更新。
+- Minimal external store: module-level `state: AppState`, `getState()`, `setState(patch)`, `bumpProject()`, `resetStore()`, `useApp(selector)` (based on React `useSyncExternalStore`). `AppState.locale` (`"en" | "zh"`) initializes from `detectLocale()` in `src/lib/i18n.ts` and triggers React re-renders when switched.
+- Selectors must return stable references (primitives or state fields) to avoid needless re-renders from new arrays/objects.
+- **High-frequency playhead**: `tick()` updates only `playhead`, `playing` etc. per frame; only `LyricsHud` and `Player` subscribe to `playhead`; `TimelineStage`/`Topbar`/`Toolbar` do not re-render per playback frame. Canvas and word positions are still updated by native methods in `js/timeline.js`.
 
-### 3.2 模块表
+### 3.2 Module table
 
-| 模块 | 职责 |
+| Module | Responsibility |
 | --- | --- |
-| `src/app/controller.ts` | 应用控制器（原 `app.js` 的 React 版）：初始化、会话恢复、撤销/重做快照栈、播放与逐字节拍器、时间轴挂载与回调、选择、编辑操作（拆字/插入/删除/吸附/微移/对齐文本/新增行/锁定/字序重排）、检查器数值写入、文件载入、示例工程、HQ ping、修正流程（浏览器快速 + 本地 HQ + 预览构建 + 应用）、导出下载、清空确认、全局快捷键、拖放、会话持久化（`localStorage` + IndexedDB）。对外暴露 `actions` 单例。 |
-| `src/lib/format.ts` | `uid`、`clamp`、`round3`、`formatClock`、`formatDurationText`、`fmtShift`、`lineStart/lineEnd/lineText`、`needsLyricSpace`、`orderedLines/lineNumber`、`sanitizeProject` 等。 |
-| `src/legacy/legacy.ts` | 导入六个旧引擎脚本并提供 `getLegacy()`（含 `LyricFormats`、`JapaneseRomaji`、`BeatDetect`、`LyricAlign`、`AudioEngine`、`Timeline`）。 |
-| `js/formats.js` | `parseFile(name, content, opts)` 自动识别并解析 LRC/ELRC/SRT/VTT/TTML/JSON/TXT；`exportProject(project, format)` 导出 7 种格式；分词与拼接。 |
-| `js/romaji.js` | 假名与唯一读音汉字的罗马音转换；多读音汉字不输出。 |
-| `js/beat.js` | 基于能量与自相关/周期性估计 BPM 与偏移。 |
-| `js/align.js` | 浏览器端快速修正：中置声道提取、人声频段谱通量、音高持续性、起音峰候选打分；三档力度；尊重锚点。 |
-| `js/audio.js` | Web Audio 播放/跳转/循环、AnalyserNode 频谱、逐字节拍器、`bufferToWavFile()`。 |
-| `js/timeline.js` | 两层 Canvas（`fx-canvas` 频谱、`bg-canvas` 标尺/网格/波形/幽灵空白）与 DOM 字块/行标签/分隔线；缩放/滚动/拖拽/磁吸/拆字/行内编辑。HUD 渲染已移除，颜色从 CSS 令牌读取（`getPalette()`）。 |
-| `src/components/TimelineStage.tsx` | 渲染 `#timeline`、两块 canvas、`#scroller/#content/#markers/#guides/#lane/#line-progress`、`#playhead/#scanline`、`EmptyState`；`useEffect` 中调用 `actions.mountTimeline()`。 |
-| `src/components/Topbar.tsx` | 品牌 `<h1>`、工程名输入、音频/行/字统计（Magic UI NumberTicker）、载入簇、历史撤销/重做、Floating UI 导出菜单、帮助按钮。 |
-| `src/components/TimelineToolbar.tsx` | 新增行、歌词显示簇（罗马音/三行预览开关）、智能修正簇（修正状态点/待确认）、节拍与网格簇（识拍/BPM/网格）、缩放簇（Radix Slider）、背景与播放头簇。 |
-| `src/components/LyricsHud.tsx` | `LyricsHudView`（纯展示）与 `LyricsHud`（连接 store）：固定三行（上一行/当前行/下一行）+ 页脚进度，流式布局；Motion `AnimatePresence` 行切换；罗马音 ruby；`--p` 逐字进度。 |
-| `src/components/Inspector.tsx` | 连接 store 的检查器：字属性（文字/开始/结束/时长/拆字/前插/后插/删除合并/留白删除/吸附/锁定/置信度）与行属性（段落标签/行内字预览/播放/循环/锁定/修正/编辑/删除），内嵌 `SortableWordOrder`；Motion 进出动画。 |
-| `src/components/SortableWordOrder.tsx` | dnd-kit 排序列表：`DndContext` + `SortableContext` + Pointer/Keyboard Sensor；拖拽或键盘重排后调用 `reorderLineWords`（或 story 注入的 `onReorder`）。 |
-| `src/components/Player.tsx` | 播放/暂停、停止、循环行、时间读数、自定义 accessible 播放进度条（`role="slider"`，拖动与 ←/→/Home/End）、节拍器（Radix Toggle + Slider + 音量读数）、音量（静音 Toggle + Slider）。 |
-| `src/components/EmptyState.tsx` | onboarding 空状态：Magic UI BlurFade + BorderBeam、Lucide 图标、格式清单、主次按钮、帮助入口。 |
-| `src/components/ExportMenu.tsx` | Floating UI 定位与防溢出的导出菜单；Motion origin 动画；键盘打开 `data-instant`。 |
-| `src/components/CorrectionShiftChart.tsx` | Recharts 柱状图：逐行最大位移（ms）、300ms 参考线、琥珀色超阈值柱、自定义 Tooltip、`sr-only` 数据列表。 |
-| `src/components/dialogs/*` | HelpDialog、CorrectionDialog（范围/引擎/力度 RadioGroup、Checkbox、进度条、取消）、PreviewDialog（逐行勾选、重复展开详情、Recharts 标签页、应用选中）、LineEditorDialog、ClearConfirmDialog（AlertDialog）。 |
-| `src/components/AppToaster.tsx` | Sonner Toaster：令牌化样式、Lucide 状态图标、`visibleToasts=1`、弹窗打开时移到右上角。 |
-| `src/components/DropOverlay.tsx` | 文件拖放遮罩（Motion 淡入淡出）。 |
-| `src/components/ui/*` | shadcn/ui 风格基础组件（基于 `@radix-ui/*`）：Button、Dialog、AlertDialog、Tooltip（`Tip` 辅助）、Slider、Input/Textarea、Label、Toggle、Badge、Separator、Checkbox、RadioGroup、Tabs。 |
-| `src/components/magicui/*` | Magic UI 改编组件：NumberTicker、BlurFade、BorderBeam。 |
-| `src/styles/tokens.css` | 语义令牌：`:root`（黑白主色 + 强调色）与 `[data-theme="mono"]`（纯灰度校验）。 |
-| `src/styles/app.css` | Tailwind v4、`@theme inline`、基础样式、按钮按压反馈、`.modal`/`.modal-overlay` keyframes、`.lf-slider-*`、Sonner 令牌样式、粗指针与 reduced-motion 规则。 |
-| `src/styles/timeline.css` | 时间轴字块/行标记/播放头/扫描线/行内编辑样式；颜色使用 `color-mix(var(--token))`，随主题切换。 |
-| `design/penpot/build.mjs` | 用 `@penpot/library` 生成多页面 `.penpot` 原型与 DTCG 令牌。 |
-| `.storybook/*` + `src/stories/*` | Storybook 配置（Theme 工具栏、Tooltip Provider）与组件状态 stories。 |
+| `src/app/controller.ts` | App controller (React version of old `app.js`): init, session restore, undo/redo snapshot stack, playback and word metronome, timeline mount and callbacks, selection, editing (split/insert/delete/snap/nudge/text alignment/add line/lock/reorder), inspector numeric writes, file loading, demo project, HQ ping, correction flow (local HQ + preview build + apply), export download, clear confirm, global shortcuts, drag/drop, locale switching, session persistence (`localStorage` + IndexedDB). Exposes the `actions` singleton. |
+| `src/lib/i18n.ts` / `src/lib/useT.ts` | English/Simplified Chinese dictionaries (`en` extra keys for dotted data keys + `zh` translations), `detectLocale`, `setActiveLocale`, `translate`, global `window.LyricMoraI18n` bridge for legacy JS, and the React `useT()` / `useLocale()` hooks. |
+| `src/lib/format.ts` | `uid`, `clamp`, `round3`, `formatClock`, `formatDurationText`, `fmtShift`, `lineStart/lineEnd/lineText`, `needsLyricSpace`, `orderedLines/lineNumber`, `sanitizeProject`, etc. |
+| `src/legacy/legacy.ts` | Imports the five legacy engine scripts and provides `getLegacy()` (`LyricFormats`, `JapaneseRomaji`, `BeatDetect`, `AudioEngine`, `Timeline`). |
+| `js/formats.js` | `parseFile(name, content, opts)` auto-detects and parses LRC/ELRC/SRT/VTT/TTML/JSON/TXT; `exportProject(project, format)` exports 7 formats; tokenization and joining. |
+| `js/romaji.js` | Kana and unambiguous kanji romaji conversion; ambiguous kanji are not emitted. |
+| `js/beat.js` | Estimates BPM and offset from energy and autocorrelation/periodicity. |
+| `js/audio.js` | Web Audio playback/seek/loop, word metronome, `bufferToWavFile()`. |
+| `js/timeline.js` | Single canvas (`bg-canvas` ruler/grid/waveform/ghost gaps) and DOM words/line chips/dividers; zoom/scroll/drag/snapping/split/inline editing; big playhead always visible. HUD rendering removed; colors read CSS tokens (`getPalette()`); user-facing titles via `tr()`. |
+| `src/components/TimelineStage.tsx` | Renders `#timeline`, `#bg-canvas`, `#scroller/#content/#markers/#guides/#lane/#line-progress`, `#playhead/#scanline`, `EmptyState`; calls `actions.mountTimeline()` in `useEffect`. |
+| `src/components/Topbar.tsx` | Brand `<h1>`, project name input, audio/line/word stats (Magic UI NumberTicker), load cluster, history undo/redo, Floating UI export menu, language switch button, help button. |
+| `src/components/TimelineToolbar.tsx` | Add line, lyric display cluster (romaji / three-line preview toggle), smart correction cluster (correction status dot / flagged), beat & grid cluster (detect / BPM / grid), zoom cluster (Radix Slider). |
+| `src/components/DesktopTitleBar.tsx` | 32px dark integrated title bar rendered only in Electron (app icon + File / View / Help menus, localized via `useT()`, syncs locale to main through `setLocale`). Returns `null` in a normal browser. |
+| `src/components/LyricsHud.tsx` | `LyricsHudView` (presentational) and `LyricsHud` (connected to store): fixed three lines (previous/current/next) + footer progress in flow; Motion `AnimatePresence` line switch; romaji ruby; `--p` per-word progress. |
+| `src/components/Inspector.tsx` | Store-connected inspector: word properties (text/start/end/duration/split/insert before/after/delete merge/delete gap/snap/lock/confidence) and line properties (section label/inline word preview/play/loop/lock/correct/edit/delete), embeds `SortableWordOrder`; absolute overlay drawer inside `#timeline-shell`, does not change main page geometry. |
+| `src/components/SortableWordOrder.tsx` | dnd-kit sortable list: `DndContext` + `SortableContext` + Pointer/Keyboard Sensor; after drag/keyboard reorder calls `reorderLineWords` (or story-injected `onReorder`). |
+| `src/components/Player.tsx` | Play/pause, stop, loop line, time readout, custom accessible playback progress (`role="slider"`, drag and ←/→/Home/End), metronome (Radix Toggle + Slider + volume readout), volume (mute Toggle + Slider). |
+| `src/components/EmptyState.tsx` | Onboarding empty state: Magic UI BlurFade + BorderBeam, Lucide icons, format list, primary/secondary buttons, help entry. |
+| `src/components/ExportMenu.tsx` | Export menu positioned and collision-handled by Floating UI; Motion origin animation; keyboard open uses `data-instant`. |
+| `src/components/CorrectionShiftChart.tsx` | Recharts bar chart: per-line max shift (ms), 300ms reference line, neutral repeat rows, low-saturation amber over-threshold bars, cobalt regular bars (`maxBarSize=20`, 4px radius, very faint grid), custom tooltip, `sr-only` data list. |
+| `src/components/dialogs/*` | HelpDialog, CorrectionDialog (scope RadioGroup, engine connection status and re-check, Checkbox, progress bar, cancel), PreviewDialog (per-line checkboxes, repeat expansion details, Recharts tab, apply selected), LineEditorDialog, ClearConfirmDialog (AlertDialog). |
+| `src/components/AppToaster.tsx` | Sonner Toaster: tokenized styles, Lucide status icons, `visibleToasts=1`, moves to top-right while dialogs are open. |
+| `src/components/DropOverlay.tsx` | File drop overlay (Motion fade). |
+| `src/components/ui/*` | shadcn/ui-style primitives (based on `@radix-ui/*`): Button, Dialog, AlertDialog, Tooltip (`Tip` helper), Slider, Input/Textarea, Label, Toggle, Badge, Separator, Checkbox, RadioGroup, Tabs. |
+| `src/components/magicui/*` | Adapted Magic UI components: NumberTicker, BlurFade, BorderBeam. |
+| `src/styles/tokens.css` | Semantic tokens: `:root` (neutral charcoal ramp + single cobalt accent + low-saturation amber/dusty-rose/sage) and `[data-theme="mono"]` (grayscale validation). |
+| `src/styles/app.css` | Tailwind v4, `@theme inline`, base styles, button press feedback, desktop title bar, `.modal`/`.modal-overlay` keyframes, `.lf-slider-*`, Sonner token styles, coarse-pointer and reduced-motion rules. |
+| `src/styles/timeline.css` | Timeline word/line chip/playhead/scanline/inline editor styles; colors use `color-mix(var(--token))` and follow theme switches. |
+| `design/penpot/build.mjs` | Generates the multi-page `.penpot` prototype and DTCG tokens with `@penpot/library`. |
+| `design/github-preview/build.mjs` | Renders a self-contained local mock of the GitHub repository README (English / Chinese) and release page. |
+| `.storybook/*` + `src/stories/*` | Storybook config (theme toolbar, Tooltip Provider) and component state stories. |
 
-## 4. 时间轴与三行 HUD
+## 4. Timeline and three-line HUD
 
-- 横向比例：像素/秒 = `state.zoom`（30–420，默认 90）。`#content` 宽度按音频/歌词总时长计算，`#scroller` 负责横向滚动。
-- `TimelineStage` 挂载后由 `mountTimeline()` 创建 `new Timeline({ getState, getPeaks, onSeek, onSelectWord, onSelectLine, onPlayLine, onEditLineText, onWordTimeChange, onCommit, onZoomRequest, onWordTextCommit, onManualTiming })`。`getState()` 每次从 store 读取最新 `project/zoom/selection/playhead/showPlayhead/romaji/bpm/beatOffset/showGrid`。
-- 拖拽期间 `Timeline` 直接修改 `word.start/end`（以及磁吸邻居），`onWordTimeChange` 触发 `setState({ project: { ...project } })` 让检查器/HUD 实时更新；`onCommit` 调用 `pushHistory()`、`refreshAfterTimingChange()` 并保存会话。`onManualTiming` 为被拖动的字打上 `manual/conf=1`。
-- 字块按像素宽度附加 `narrow` / `micro` / `tiny` 类，超短字保留可见标记与拖拽手柄；`Alt` 断开磁吸，`Shift` 关闭吸附。
-- 高频播放循环只更新 `playhead` state、`timeline.updatePlayhead()`、`drawSpectrum()`；不重建 React 时间轴 DOM。
-- 频谱/网格/标尺/波形绘制由 `AudioEngine` + `Timeline` 负责；`getPalette()` 从 CSS 变量解析 `--accent`、`--amber`、`--bg`、`--bg-elev`、`--text` 的 RGB，因此 `[data-theme="mono"]` 下 Canvas 也是灰度。
-- **三行歌词预览**：`LyricsHud` 渲染在 `#stage` 中 `TimelineToolbar` 之后、`TimelineStage` 之前，普通流式布局：
-  - 桌面高 126px（三行 28+40+28 + 页脚 28 + 边框 2），移动高 114px（24+36+24+28+2）；最大宽 980px 居中；
-  - 当前行索引为最后一行 `lineStart <= playhead + 0.001`，若尚无行开始则取第 1 行（上一行空槽）；行切换时三行各自用 Motion `AnimatePresence` 淡入/±4px 位移（180ms，`prefers-reduced-motion` 仅 opacity 120ms），退出的行由 Motion 标记 `inert`；
-  - 当前行按字计算 `p` 写入 `--p` CSS 变量，由 `.hud-word-active` 渐变裁剪点亮；假名附 `<ruby>` 罗马音；页脚进度 `scaleX`；
-  - `showLyrics=false` 或没有含字歌词时不渲染，时间轴自动占满剩余高度；不覆盖任何其他区域（Playwright 几何断言）。
+- Horizontal scale: pixels/second = `state.zoom` (30–420, default 90). `#content` width follows total audio/lyric duration; `#scroller` handles horizontal scrolling.
+- After `TimelineStage` mounts, `mountTimeline()` creates `new Timeline({ getState, getPeaks, onSeek, onSelectWord, onSelectLine, onPlayLine, onEditLineText, onWordTimeChange, onCommit, onZoomRequest, onWordTextCommit, onManualTiming })`. `getState()` reads the latest `project/zoom/selection/playhead/romaji/bpm/beatOffset/showGrid` from the store on every call.
+- While dragging, `Timeline` mutates `word.start/end` (and snapped neighbors) directly; `onWordTimeChange` triggers `setState({ project: { ...project } })` so the inspector/HUD update live; `onCommit` calls `pushHistory()`, `refreshAfterTimingChange()` and saves the session. `onManualTiming` marks dragged words with `manual/conf=1`.
+- Word blocks receive `narrow` / `micro` / `tiny` classes based on pixel width; ultra-short words keep visible markers and drag handles; `Alt` breaks snapping, `Shift` disables snapping.
+- The high-frequency playback loop updates only `playhead` state and `timeline.updatePlayhead()`; it never rebuilds the React timeline DOM.
+- Grid/ruler/waveform drawing is handled by `AudioEngine` + `Timeline`; `getPalette()` parses RGB values for `--accent`, `--amber`, `--bg`, `--bg-elev`, `--text` from CSS variables, so Canvas is grayscale under `[data-theme="mono"]`; waveform and grid stay neutral, only beat bar lines use the cobalt accent; `MutationObserver` watches `data-theme` and repaints backgrounds/waveform so Storybook and screenshot theme switches stay in sync.
+- **Three-line lyric preview**: `LyricsHud` renders in `#stage` after `TimelineToolbar` and before `TimelineStage` in normal flow:
+  - Desktop height 126px (three lines 28+40+28 + footer 28 + border 2), mobile 114px (24+36+24+28+2); max width 980px centered;
+  - Current line index is the last line with `lineStart <= playhead + 0.001`, or the first line if none has started (previous slot empty); on line change each of the three slots uses Motion `AnimatePresence` fade/±4px movement (180ms; `prefers-reduced-motion` only opacity 120ms), and Motion marks exiting lines `inert`;
+  - The current line computes per-word `p` into the `--p` CSS variable, lit by `.hud-word-active` background clipping; kana get `<ruby>` romaji; footer progress uses `scaleX`;
+  - Not rendered when `showLyrics=false` or no line has words; the timeline fills the remaining height; never covers any region (Playwright geometry assertions).
+- **Inspector overlay**: `TimelineStage` and `Inspector` share `#timeline-shell` (`relative flex flex-1`); the inspector is an `absolute inset-y-0 right-0` 340px drawer (`min(340px, 92vw)` on narrow screens) that only covers the right side of the timeline and never changes top bar, toolbar, HUD, timeline or scroll position.
+- **Global shortcuts (`onGlobalKeyDown`)**: not intercepted while text inputs (including number inputs), `textarea`, `select`, `contenteditable`, dialogs or menus are active; when a `role="slider"` is focused, only arrow / Home / End / PageUp / PageDown keys stay with the slider; keyboard-focused (`:focus-visible`) buttons keep native Enter/Space, while pointer-left focus never swallows Space, Enter or letter shortcuts. Ctrl+Shift+L / language switching happens through the top-bar language button.
 
-## 5. 状态、历史与持久化
+## 5. State, history and persistence
 
-- 撤销/重做：`snapshot()` 深拷贝 `JSON.stringify(state.project)` 压入 `history`（最多 100 条）；`pushHistory()` 去重并截断未来分支；`applyHistory()` 恢复后 `timeline.render()` 并保存。
-- 自动保存（防抖 350ms）：`localStorage["lyricflow.session.v1"]` 保存工程、缩放、音量/节拍器、HUD/频谱/网格/罗马音开关、BPM、偏移、循环与文件名；`beforeunload` 与 `visibilitychange(hidden)` 同步保存。
-- 音频 Blob：IndexedDB 数据库 `lyricflow` 的 `audio` store，刷新/重新打开后 `restoreAudio()` 自动恢复并重绘时间轴；清空工程时移除。
-- 会话恢复在 `actions.init()`（App 首次挂载的 effect）中执行：`restoreSession()` → 初始化历史 → `setState({ ready: true })` → `timeline.render()` → 异步 `restoreAudio()` / `checkHQ()`。
+- Undo/redo: `snapshot()` deep-copies `JSON.stringify(state.project)` onto `history` (max 100 entries); `pushHistory()` dedupes and truncates the future branch; `applyHistory()` restores, calls `timeline.render()` and saves.
+- Autosave (350ms debounce): `localStorage["lyricmora.session.v1"]` stores project, zoom, volume/metronome, HUD/grid/romaji toggles, BPM, offset, loop and file names; `beforeunload` and `visibilitychange(hidden)` save synchronously. The UI language is stored separately at `localStorage["lyricmora.locale"]`.
+- Audio Blob: IndexedDB database `lyricmora`, store `audio`; `restoreAudio()` restores it on reload/reopen and repaints the timeline; clearing the project removes it.
+- Session restore runs in `actions.init()` (App mount effect): `restoreSession()` → initialize history → `setState({ ready: true })` → `timeline.render()` → async `restoreAudio()` / `checkHQ()`.
 
-## 6. 智能修正流程
+## 6. Smart correction flow
 
-1. 用户点击「修正」（全曲）或检查器「修正本行」→ `actions.openCorrection(scope)` 做前置校验（音频、歌词、当前行），清空旧预览并打开 `CorrectionDialog`（`dialog = { type: "correction", scope }`），同时 `checkHQ(true)` 刷新本地引擎状态。
-2. `CorrectionDialog` 本地状态保存范围（全曲/当前行）、引擎（本地高精度/浏览器快速，HQ 不可用时禁用并回退浏览器）、力度（保守/标准/强力）与“手动校准也作为锚点”，通过 Radix RadioGroup/Checkbox 交互；示例工程显示提示。
-3. 点击「开始修正」→ `actions.runCorrection(opts)`：
-   - 浏览器快速：`LyricAlign.analyze(audioBuffer, { onProgress, shouldCancel })`（按 AudioBuffer 缓存分析结果）→ `LyricAlign.plan(project, analysis, { strength, anchorManual, lineIds, minConf: 0.5, useLineShift: false })`；
-   - 本地高精度：`engine.bufferToWavFile()` 生成 WAV，`POST /api/align`（`FormData`: `audio` + `project` JSON），`AbortController` 支持取消；`scope=line` 时过滤 `updates/repeats` 并标记 `stats.engine="ctc"`。
-   - 运行时 `CorrectionDialog` 显示阶段文案与 `scaleX` 进度条；取消/关闭弹窗会设置取消标志并中止请求。
-4. 结果交由 `buildPreviewData(result, opts)` 生成 `PreviewData`：
-   - 普通行：按行汇总改动字（忽略 <0.5ms 变化）、最大位移、最小/平均置信度、CTC/uniform 计数；默认勾选规则：CTC 模式 `uniCount===0 && avgConf>=0.6 && maxShift<=0.3`，浏览器模式 `minConf>=0.55 && maxShift<=0.3`；保留前 20 条逐字改动与剩余数量；
-   - 重复行：`repeats` 中整句重复或 `kind:"tokens"` 的单字重复展开；默认勾选 `conf>=0.6 && count>=2`；
-   - 无改动时关闭弹窗并提示“没有检测到需要改动的字”。
-5. `PreviewDialog` 以 `PreviewDialogView` 展示：摘要、逐行勾选（Radix Checkbox）、重复展开详情、每行试听、以及「位移分布」标签页的 `CorrectionShiftChart`；底部全选/全不选/取消/应用选中（N 字）。
-6. `actions.applyPreview(selectedKeys)` 调用 `applyCorrectionPlan(result, { ...opts, allowedLineIds, repeatLineIds })`：重复行用 `rep.words` 重建字数组（保留原字 ID），普通行写回 `start/end/conf` 并按时间排序；`pushHistory()` 与 `timeline.render()` 后可整体 `Ctrl+Z` 撤销。
-7. `locked` / `manual` 字在浏览器端与本地服务端都作为锚点保留起止时间；`anchorManual=false` 时仅非锁定字取消 manual 标记。
+1. The user clicks **Correct** (whole song) or **Correct line** in the inspector → `actions.openCorrection(scope)` validates audio, lyrics and current line, clears the old preview, opens `CorrectionDialog` (`dialog = { type: "correction", scope }`), and forces `checkHQ(true)` to refresh local engine status.
+2. `CorrectionDialog` local state stores only the scope (whole song / current line) and “treat manually calibrated words as anchors”, using Radix RadioGroup/Checkbox. The engine is fixed to local high accuracy and shows connection status (Connected / Not connected / Checking…); when not connected it shows a startup hint and a **Check again** button and disables **Start correction**. The demo project shows a notice.
+3. Clicking **Start correction** → `actions.runCorrection(opts)` (the only engine is local high accuracy):
+   - `engine.bufferToWavFile()` produces WAV, `POST /api/align` (`FormData`: `audio` + `project` JSON), `AbortController` supports cancel; for `scope=line` filter `updates/repeats` and set `stats.engine="ctc"`.
+   - When the local service is not connected, `runCorrection` checks again and notifies “Local high-accuracy service is not connected: run 启动高精度修正.bat first”.
+   - While running, `CorrectionDialog` shows stage text and a `scaleX` progress bar; cancelling/closing the dialog sets the cancel flag and aborts the request.
+4. Results go through `buildPreviewData(result)` to produce `PreviewData`:
+   - Normal lines: aggregate changed words per line (ignore <0.5ms shifts), max shift, min/avg confidence, CTC/uniform counts; default tick rule: `uniCount===0 && avgConf>=0.6 && maxShift<=0.3`; keep the first 20 per-word diffs plus the remaining count;
+   - Repeat lines: whole-line repeats or `kind:"tokens"` token-repeat expansions from `repeats`; default tick rule `conf>=0.6 && count>=2`;
+   - With no changes, close the dialog and notify “No words needed changes”.
+5. `PreviewDialog` (via `PreviewDialogView`) shows the summary, per-line checkboxes (Radix Checkbox), repeat expansion details, per-line audition, and the **Shift distribution** tab with `CorrectionShiftChart`; footer has Select all / Select none / Cancel / Apply selected (N words).
+6. `actions.applyPreview(selectedKeys)` calls `applyCorrectionPlan(result, { ...opts, allowedLineIds, repeatLineIds })`: repeat rows rebuild the word array from `rep.words` (keeping existing IDs), normal rows write back `start/end/conf` and sort by time; `pushHistory()` + `timeline.render()` allow whole-correction `Ctrl+Z`.
+7. `locked` / `manual` words keep their start/end times as anchors on the local service; when `anchorManual=false`, only non-locked words lose the `manual` flag.
 
-## 7. 设计系统与界面实现
+## 7. Design system and UI implementation
 
-- 令牌：`src/styles/tokens.css` 定义 `:root`（黑白主色 + 琥珀/珊瑚红/钢蓝强调色）与 `[data-theme="mono"]`（纯灰度校验）；`src/styles/app.css` 用 Tailwind v4 `@theme inline` 映射为颜色/字体/缓动/阴影工具类，并提供基础层、按钮按压反馈、弹窗 keyframes、滑块原语、Sonner 样式、粗指针与 reduced-motion 规则。
-- shadcn/ui 风格组件：`src/components/ui/` 基于 `@radix-ui/*`，统一 `cn()`、`data-slot` 与 cva；`components.json` 指向 `src/styles/app.css` 与 `@/components/ui` 别名。
-- Tooltip：全局 `TooltipProvider`（`delayDuration=380`、`skipDelayDuration=450`、`disableHoverableContent`），`Tip` 辅助包裹图标按钮；Radix 自动切换 `data-state="delayed-open"` / `"instant-open"`。
-- 导出菜单：Floating UI `offset/flip/shift/size`；Motion origin 动画；`data-instant` 供样式与测试识别键盘打开。
-- 弹窗：Radix Dialog/AlertDialog；`.modal` 使用 `translate: -50% -50%` 居中与独立 `scale` 动画；`aria-modal="true"`；`DialogBody` `tabIndex=0`；关闭后通过 `restoreDialogFocus()` 恢复触发控件焦点。
-- 图标全部来自 `lucide-react`；空状态使用 Magic UI BlurFade + BorderBeam；顶栏计数用 NumberTicker。
-- 三行 HUD、检查器与导出菜单的动效由 Motion 提供；`useReducedMotion()` 控制去除位移/缩放。
-- axe-core 审计覆盖 empty、demo、inspector（含字序列表）、help、correction、preview（逐行与图表）、移动端 empty/demo，均零违规。
+- Tokens: `src/styles/tokens.css` defines `:root` (neutral charcoal ramp + single cobalt accent + low-saturation amber/dusty-rose/sage) and `[data-theme="mono"]` (grayscale validation); `src/styles/app.css` maps them to color/font/easing/shadow utilities with Tailwind v4 `@theme inline` and provides base layers, press feedback, dialog keyframes, slider primitives, Sonner styles, coarse-pointer and reduced-motion rules.
+- shadcn/ui-style components: `src/components/ui/` based on `@radix-ui/*`, uniform `cn()`, `data-slot` and cva; `components.json` points to `src/styles/app.css` and `@/components/ui`.
+- Tooltip: global `TooltipProvider` (`delayDuration=380`, `skipDelayDuration=450`, `disableHoverableContent`); `Tip` wraps icon buttons; Radix toggles `data-state="delayed-open"` / `"instant-open"` automatically.
+- Export menu: Floating UI `offset/flip/shift/size`; Motion origin animation; `data-instant` flags keyboard opening for styles and tests.
+- Dialogs: Radix Dialog/AlertDialog; `.modal` centers with `translate: -50% -50%` and an independent `scale` animation; `aria-modal="true"`; `DialogBody` has `tabIndex=0`; `restoreDialogFocus()` returns focus to the trigger on close.
+- Icons all come from `lucide-react`; empty state uses Magic UI BlurFade + BorderBeam; top-bar counters use NumberTicker.
+- Motion drives the HUD, inspector and export menu; `useReducedMotion()` removes movement/scaling.
+- axe-core audits cover empty, demo, inspector (with word-order list), help, correction, preview (rows and chart), mobile empty/demo — all zero violations.
+- Localization: `src/lib/i18n.ts` holds English source keys and `zh` translations; `useT()` subscribes to `state.locale`; controller uses the module-level `tr()`; the active locale is mirrored to `document.documentElement.lang` and `window.LyricMoraI18n` for legacy engines; `App` updates `document.title` using the translated fallback title.
 
-## 8. 自动化验收、Storybook 与 Penpot
+## 8. Automated acceptance, Storybook and Penpot
 
-- `tests/smoke.spec.js`（Playwright，Chromium headless，18 项）：空状态/示例、skip link/缩放、Lucide 图标可访问名、Radix Tooltip 延迟与热切换、导出菜单键盘与视口防溢出+下载、检查器文字编辑与锁定撤销、dnd-kit 字序键盘重排、帮助弹窗焦点循环与恢复、浏览器快速修正预览（Recharts 图表、应用与撤销）、三行 HUD 流式布局与不遮挡（桌面/检查器/移动端）、320/390 窄屏无溢出、减弱动效、Radix Slider/切换、原生 Space 激活与时间轴播放、44px 粗指针目标、宽屏工具栏（罗马音按钮内容完整且不与相邻按钮重叠）、播放时时间码/进度条/HUD 逐字进度直写 DOM 更新。
-- `tests/accessibility.spec.js`（2 项）：axe-core（WCAG 2.0/2.1/2.2 A+AA + best-practice），桌面各状态与移动端空状态/示例零违规。
-- `tests/build.spec.js`（1 项）：校验 `dist/index.html` 无外部 `<script src>`/样式表引用，通过 `file://` 直接加载、载入示例、显示三行 HUD，且无外部 HTTP(S) 请求（忽略可选的本地 HQ ping）。
-- `playwright.config.js`：`npm run test:ui` 先执行 `npm run build`；测试期间 `webServer` 启动 `npm run dev`（或复用已运行的 8791），收集 `pageerror` 作为失败条件。
-- Storybook：`.storybook/preview.tsx` 提供主题切换与 `TooltipProvider`；`src/stories/*.stories.tsx` 覆盖 Foundations、LyricsHud、EmptyState、Controls/ExportMenu、SortableWordOrder、CorrectionShiftChart、PreviewDialog。`npm run build-storybook` 验证可构建。
-- Penpot：`design/penpot/build.mjs` 使用 `@penpot/library` 生成 3 页 `.penpot`（Mono 灰度原型 / Signal Desk 黑白主色定稿 / 设计令牌）与 DTCG 令牌；`design/screens/` 保存灰度与彩色截图。
+- `tests/smoke.spec.js` (Playwright, Chromium headless, 25 tests): empty state/demo, skip link/zoom, Lucide icon accessible names, Radix Tooltip delay and instant hand-off, export menu keyboard + viewport containment + download, inspector text editing and lock undo, dnd-kit word-order keyboard reorder, help dialog focus trap/restore, local high-accuracy correction preview (Playwright routes mock `127.0.0.1:8765` `/api/ping` and `/api/align`; Recharts chart, apply and undo), missing local service notice and disabled start, English/Chinese interface switching and English default, three-line HUD flow and non-overlap (desktop/inspector/mobile), inspector overlay without moving main page geometry, 320/390px no overflow, reduced motion, Radix Slider/toggle, removed spectrum/playhead toggles and big playhead always visible, global shortcuts after pointer-focused controls/sliders, native Space activation and timeline playback, 44px coarse-pointer targets, right-aligned top-bar actions, medium-width desktop windows (1440/1280/1024/900) keeping labels and zoom visible, wide toolbar (romaji button content fits without overlapping neighbors), imperative playback timecode/progress/HUD updates.
+- `tests/accessibility.spec.js` (2 tests): axe-core (WCAG 2.0/2.1/2.2 A+AA + best-practice), zero violations on desktop states and mobile empty/demo.
+- `tests/build.spec.js` (1 test): verifies `dist/index.html` has no external `<script src>`/stylesheet references, loads directly via `file://`, loads the demo, shows the three-line HUD, and makes no external HTTP(S) requests (local HQ ping ignored).
+- `playwright.config.js`: `npm run test:ui` runs `npm run build` first; during tests `webServer` starts `npm run dev` (or reuses a running 8791) with `locale: "zh-CN"`; `pageerror` is collected as a failure condition.
+- Storybook: `.storybook/preview.tsx` provides the theme switch and `TooltipProvider`; `src/stories/*.stories.tsx` cover Foundations, LyricsHud, EmptyState, Controls/ExportMenu, SortableWordOrder, CorrectionShiftChart, PreviewDialog. `npm run build-storybook` verifies the build.
+- Penpot: `design/penpot/build.mjs` uses `@penpot/library` to generate the 3-page `.penpot` (Mono grayscale prototype / Signal Desk neutral + cobalt final / design tokens) and DTCG tokens; `design/screens/` stores grayscale and color screenshots.
+- GitHub preview: `design/github-preview/build.mjs` renders `design/github-preview/index.html`, a self-contained mock with README (English / Chinese) and Release views, using local badge rendering and embedded images.
 
-## 9. 扩展建议
+## 9. Extension guidelines
 
-- 新格式：在 `js/formats.js` 增加解析器并接入 `detectFormat` / `parseFile` / `exportProject`，同步更新 `ExportMenu.tsx` 的 `GROUPS`、README 与测试。
-- 新编辑器操作：在 `src/app/controller.ts` 的 `actions` 中实现，统一 `pushHistory()` + `bumpProject()` + `timeline.render()`，确保撤销栈与持久化一致；必要时在 `src/stories/` 添加 Storybook story。
-- 新界面组件：优先放进 `src/components/ui/`（shadcn 风格）或 `src/components/`，只使用 `tokens.css` 语义令牌和 Tailwind `@theme` 工具类；浮层使用 Floating UI/Radix 定位，Toast 使用 Sonner，拖拽使用 dnd-kit，图表使用 Recharts，并遵守 `DESIGN.md` 的动效与 reduced-motion 规则。
-- 修改设计令牌：先更新 `[data-theme="mono"]` 灰度层级，再更新 `:root` 彩色值，然后 `npm run design:penpot` 重新生成原型并刷新 `design/screens/` 截图。
+- New format: add a parser in `js/formats.js` and wire it into `detectFormat` / `parseFile` / `exportProject`, update `GROUPS` in `ExportMenu.tsx`, the READMEs and tests.
+- New editor action: implement it in `actions` in `src/app/controller.ts`, using `pushHistory()` + `bumpProject()` + `timeline.render()` so undo and persistence stay consistent; add a Storybook story when useful.
+- New UI component: prefer `src/components/ui/` (shadcn style) or `src/components/`, use only `tokens.css` semantic tokens and Tailwind `@theme` utilities; use Floating UI/Radix for overlays, Sonner for toasts, dnd-kit for drag, Recharts for charts, and follow `DESIGN.md` motion/reduced-motion rules. Add both English and Chinese strings to `src/lib/i18n.ts`.
+- Change design tokens: update `[data-theme="mono"]` grayscale hierarchy first, then `:root` color values, then run `npm run design:penpot` and refresh `design/screens/` screenshots.
+
+## 10. Desktop shell (Electron)
+
+- Directory `desktop/`: `main.cjs` is the Electron main process; `scripts/package.mjs` packages the Windows x64 app to `desktop/release/LyricMora-win32-x64/` with `@electron/packager` (`desktop/node_modules/`, `desktop/release/`, `desktop/.stage/` are ignored).
+- Page loading: the main process registers the privileged `app://lyricmora/` protocol serving only `dist/index.html` (repo `dist/` in dev, `resources/dist/` when packaged), giving `localStorage`, IndexedDB and `fetch()` a stable secure origin; when `location.protocol` is `app:`, the frontend `hqBase` falls back to `http://127.0.0.1:8765`.
+- Security: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`; `preload.cjs` only exposes `window.lyricmoraDesktop` through `contextBridge` (`platform`, whitelisted menu action `menu(action)`, and `setLocale(locale)`), without Node capabilities; navigation outside `app://` is blocked and external links go to the system browser.
+- Desktop experience: `titleBarStyle: "hidden"` + `titleBarOverlay` (`#111112` / `#f2f2f3` / 32px) removes the white system title bar and keeps native window buttons; the renderer `src/components/DesktopTitleBar.tsx` renders the 32px dark integrated title bar only when `window.lyricmoraDesktop` exists (app icon + localized File / View / Help menus); menu clicks and shortcuts (`Ctrl+O`, `Ctrl+Shift+O`, `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `F11`, `F1`) go through `desktop:menu` IPC to the whitelisted `runMenuAction` in main; the native application menu is `null`. Also includes single-instance lock, window bounds memory (`%APPDATA%\LyricMora\window-state.json`), `will-download` using the system “Save as” dialog, showing the window after `ready-to-show` to avoid white flash, `nativeTheme.themeSource = "dark"`, and localized native dialogs (About, service log, save/export titles) updated via `desktop:locale`. `desktop/assets/icon.ico` shares the web `AudioLines` brand mark/favicon and is copied as `resources/icon.ico` for `BrowserWindow`.
+- High-accuracy service lifecycle: 600ms after ready `startHqBackend()` runs — first `GET /api/ping` checks whether 8765 already has a service (if so reuse it and do not stop it on exit); otherwise locate code via `LYRICMORA_HQ_DIR` / `config.json` / repo `tools/hq-align` / packaged resources, then find an interpreter importing `uvicorn, fastapi, multipart` in the order `LYRICMORA_PYTHON` / `config.json` / `tools/hq-align/python-path.txt` / `.venv` / `py -3.12` / `python`, spawn `python -m uvicorn server:app --host 127.0.0.1 --port 8765` with `windowsHide: true`, append stdout/stderr to `%APPDATA%\LyricMora\hq-align.log`; `before-quit` kills the child tree with `taskkill /T /F` on Windows. If no Python is found it only writes to `desktop.log` and the editor opens normally.
+- Packaging resources: `desktop/scripts/package.mjs` stages `dist/`, `tools/hq-align/{server.py,engine.py,requirements.txt}`, `LICENSE`, `NOTICE.md` and a usage README, then copies them as `extraResource` into `resources/`; model weights are not packaged (large and machine-specific); dev uses repo `tools/hq-align/models`.
+- Launchers: `启动 LyricMora.bat` prefers the packaged exe (or `desktop/node_modules/electron` dev shell) and falls back to opening `dist/index.html`; `启动高精度修正.bat` validates Python dependencies first, then starts the desktop app or `uvicorn` + browser.
