@@ -67,7 +67,7 @@ LyricMora is a per-word lyric timing editor: the frontend uses **React 19 + Vite
 | `tests/smoke.spec.js` | Playwright smoke/UI acceptance tests (three-line HUD geometry, dnd-kit word order, local correction preview with mocked local service, export download, responsive labels, language switching) |
 | `tests/accessibility.spec.js` | axe-core audit (desktop states + mobile empty/demo) |
 | `tests/build.spec.js` | Single-file `dist/index.html` `file://` offline check |
-| `.github/` | Issue/PR templates, CI workflow and Dependabot config |
+| `.github/` | Issue/PR templates and CI workflow |
 | `.editorconfig` / `.gitattributes` / `.gitignore` | Encoding/line-ending rules and ignore rules (models, caches, audio, lyric previews, local artifacts) |
 | `docs/` | Architecture, alignment algorithm, UI skill notes and the release-page format spec (`docs/RELEASE.md`); update when behavior changes |
 | `NOTICE.md` / `LICENSE` | Copyright and third-party notices, full AGPL-3.0 text |

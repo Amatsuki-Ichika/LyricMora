@@ -473,7 +473,7 @@ function icon(name, className = "") {
 /* ------------------------------ repo content ------------------------------ */
 
 const FILE_ROWS = [
-  ["folder", ".github", "ci: add workflow, issue templates and dependabot", "2 hours ago"],
+  ["folder", ".github", "ci: add workflow and issue templates", "2 hours ago"],
   ["folder", "design", "design: refresh Penpot prototype and screenshots", "2 hours ago"],
   ["folder", "desktop", "feat(desktop): dark integrated title bar and unified icon", "2 hours ago"],
   ["folder", "docs", "docs: sync architecture, HQ align and UI skill notes", "3 hours ago"],
